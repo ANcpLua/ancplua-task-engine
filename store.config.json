@@ -25,5 +25,14 @@
     { "path": "extension/store/images/screenshot-01-task.png", "size": "1280x800" },
     { "path": "extension/store/images/screenshot-02-tasks.png", "size": "1280x800" }
   ],
-  "stores": {}
+  "stores": {
+    "chrome": {
+      "id": "dlfpgbenlijfjadhehphgjlhdhjgikpf",
+      "url": "https://chromewebstore.google.com/detail/ancplua-task-engine/dlfpgbenlijfjadhehphgjlhdhjgikpf",
+      "dashboard": "https://chrome.google.com/webstore/devconsole",
+      "apiDocs": "https://developer.chrome.com/docs/webstore/using-api",
+      "env": ["CWS_CLIENT_ID", "CWS_CLIENT_SECRET", "CWS_REFRESH_TOKEN", "CWS_PUBLISHER_ID"],
+      "notes": "OAuth client and refresh token live in ~/.config/vitals (see keys.json); in CI they are secrets of the chrome-web-store environment"
+    }
+  }
 }

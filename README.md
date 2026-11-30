@@ -56,6 +56,7 @@ submits it to the Chrome Web Store. See [docs/release.md](docs/release.md).
 <!-- store-config:start -->
 | Store | Listing | Dashboard | API docs | Credentials (GitHub Actions secrets) | Notes |
 | --- | --- | --- | --- | --- | --- |
+| Chrome Web Store | [dlfpgbenlijfjadhehphgjlhdhjgikpf](https://chromewebstore.google.com/detail/ancplua-task-engine/dlfpgbenlijfjadhehphgjlhdhjgikpf) | [dashboard](https://chrome.google.com/webstore/devconsole) | [docs](https://developer.chrome.com/docs/webstore/using-api) | `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`, `CWS_PUBLISHER_ID` | OAuth client and refresh token live in ~/.config/vitals (see keys.json); in CI they are secrets of the chrome-web-store environment |
 <!-- store-config:end -->
 
 The table is generated from `store.config.json` (`bunx --bun store-publish readme --write`). It is

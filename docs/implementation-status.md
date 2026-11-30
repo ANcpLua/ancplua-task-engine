@@ -13,7 +13,7 @@ Last updated: 2026-11-30, engine 0.1.0, extension 0.1.0.
 | 2. Discovery sources | Partly: SARIF 2.1.0 and the engine's scan report import | Import tests; no SARIF from the owner's analyzers has been imported yet |
 | 3. Claude Code execution | Built: `run` prepares a worktree job; `--launch` starts `claude` | Job identity and worktree tested with a real Git repository; `--launch` not exercised by a test |
 | 4. Chrome side panel | Built and tested against local claude.ai-shaped pages | 20 unit and 13 Playwright tests in Chromium; package built and checked |
-| Release to the Chrome Web Store | Workflow ready; credentials in the `chrome-web-store` environment; no store item yet | `docs/release.md`; the first item needs the one-time dashboard setup |
+| Release to the Chrome Web Store | 0.1.0 released on GitHub and submitted to the store on 2026-11-30; pending review | Release run 46350092139; store API status `PENDING_REVIEW` for 0.1.0; `docs/release.md` |
 
 ## Gate A (docs/task-engine-spec.md)
 
@@ -72,8 +72,16 @@ pull requests), dropped the pull requests and planned three creates without writ
 
 The first CI run on `main` (commit `37832d9`, 2026-11-30) passed both jobs, Engine (.NET) and
 Extension (Bun, Chromium), and uploaded the artifact `ancplua-task-engine-chrome`:
-https://github.com/ANcpLua/ancplua-task-engine/actions/runs/46334331274. The release workflow has not
-run yet; it runs on the first published release.
+https://github.com/ANcpLua/ancplua-task-engine/actions/runs/46334331274.
+
+The release workflow ran for `v0.1.0` (tag on `919761d`, 2026-11-30): the build job built and
+tested at the tag and attached `ancplua-task-engine-chrome-0.1.0.zip` (SHA-256 `02f3dc38…356f`) and
+its `.sha256`; the store job skipped with its notice because `store.config.json` named no item yet:
+https://github.com/ANcpLua/ancplua-task-engine/actions/runs/46350092139. The store item
+`dlfpgbenlijfjadhehphgjlhdhjgikpf` was then created in the dashboard, given that zip, and submitted
+for review; `store-publish chrome status` read `PENDING_REVIEW` for version 0.1.0 with the same
+credentials CI uses. The upload path of the release workflow (`store-publish chrome release`) runs
+for the first time with `v0.1.1`.
 
 ## The extension, per target
 
@@ -93,8 +101,11 @@ There is one target, claude.ai in Google Chrome.
 | Insert on the real claude.ai | **Not verified.** Needs a signed-in browser with the unpacked build; see "Next" |
 
 Package: `extension/ancplua-task-engine-chrome-0.1.0.zip` (16.7 KB, 9 files) with its `.sha256`.
-Two builds of the same sources gave the same SHA-256 (checked on 2026-11-30 before the review fixes;
-the package script dates every entry 1980-01-01 and sorts them).
+The package script sorts the entries and dates each 1980-01-01 00:00. The first release showed that
+the date depended on the time zone: fflate writes the local time, so the fixed UTC instant gave 01:00
+on this Mac and 00:00 on CI, and the zips differed in that field only (same file contents). Since
+2026-11-30 the date is local midnight; packaging the release's sources under Europe/Vienna, UTC,
+America/Los_Angeles and Asia/Tokyo gave the release's SHA-256 `02f3dc38…356f` every time.
 
 ## Known limits
 
@@ -109,12 +120,9 @@ the package script dates every entry 1980-01-01 and sorts them).
 
 ## Next
 
-1. Owner, once: create the Chrome Web Store item from the release zip, fill listing, images and
-   privacy answers from `extension/store/`, and write the item id into `store.config.json`
-   (`docs/release.md`, "The first release"). An agent can do the dashboard steps with Claude in
-   Chrome when the owner allows it.
-2. Check Insert on the real claude.ai: load `extension/dist-chrome` unpacked, open a new chat,
+1. Check Insert on the real claude.ai: load `extension/dist-chrome` unpacked, open a new chat,
    import `fixtures/golden/task-export.json`, Insert, confirm the prompt is in the composer and
    unsent. Record the date and Chrome version here.
+2. When the store has reviewed 0.1.0, record the result here; `store-publish chrome status` shows it.
 3. Import SARIF from the owner's analyzers (for example ancplua-fprog) and record the result.
 4. A test for `run --launch` with a stand-in `claude` executable.

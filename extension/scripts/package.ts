@@ -35,11 +35,15 @@ function files(directory: string): string[] {
 
 const allowed = /^(manifest\.json|background\.js|sidepanel\.(html|css|js)|icons\/icon-(16|32|48|128)\.png)$/;
 const entries: Zippable = {};
+// fflate writes a zip entry's DOS time from the Date's local fields, so a fixed UTC instant gave
+// 01:00 in Vienna and 00:00 on CI, and the two zips differed (observed 2026-11-30, fflate 0.8.3).
+// Local midnight is 1980-01-01 00:00 in every time zone.
+const entryTime = new Date(1980, 0, 1);
 const unexpected: string[] = [];
 for (const path of files(dist).sort()) {
   const name = relative(dist, path).split(sep).join("/");
   if (!allowed.test(name)) unexpected.push(name);
-  entries[name] = [readFileSync(path), { mtime: new Date("1980-01-01T00:00:00Z"), level: 9 }];
+  entries[name] = [readFileSync(path), { mtime: entryTime, level: 9 }];
 }
 if (unexpected.length > 0) {
   console.error(`✘ dist-chrome holds files the package must not ship: ${unexpected.join(", ")}`);
