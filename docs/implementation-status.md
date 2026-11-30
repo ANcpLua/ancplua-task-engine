@@ -68,6 +68,13 @@ Live check, read-only: `task-engine init --owner ANcpLua --name ancplua-fprog` r
 id (1439069675) through `gh`; `task-engine sync` read all pages of its issue list (23 entries, all
 pull requests), dropped the pull requests and planned three creates without writing anything.
 
+## GitHub Actions
+
+The first CI run on `main` (commit `37832d9`, 2026-11-30) passed both jobs, Engine (.NET) and
+Extension (Bun, Chromium), and uploaded the artifact `ancplua-task-engine-chrome`:
+https://github.com/ANcpLua/ancplua-task-engine/actions/runs/46334331274. The release workflow has not
+run yet; it runs on the first published release.
+
 ## The extension, per target
 
 There is one target, claude.ai in Google Chrome.
