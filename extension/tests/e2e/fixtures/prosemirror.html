@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Composer fixture</title></head>
+<body>
+  <!-- Shaped like a rich-text chat composer: a contenteditable editor that handles paste itself and
+       turns lines into paragraphs. Every way to send is recorded, so a test can prove nothing was sent. -->
+  <main>
+    <form id="form">
+      <div id="composer" contenteditable="true" role="textbox" aria-label="Message" style="min-height:40px;border:1px solid #888"></div>
+      <button id="send" type="submit">Send</button>
+    </form>
+  </main>
+  <script>
+    window.sent = [];
+    const composer = document.getElementById("composer");
+    document.getElementById("form").addEventListener("submit", event => { event.preventDefault(); window.sent.push("submit"); });
+    document.getElementById("send").addEventListener("click", () => window.sent.push("click"));
+    composer.addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey) window.sent.push("enter"); });
+    composer.addEventListener("paste", event => {
+      event.preventDefault();
+      const text = event.clipboardData.getData("text/plain");
+      composer.replaceChildren(...text.split("\n").map(line => { const p = document.createElement("p"); p.textContent = line; return p; }));
+    });
+  </script>
+</body></html>

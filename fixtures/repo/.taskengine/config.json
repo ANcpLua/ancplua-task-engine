@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "repository": {
+    "host": "github.com",
+    "owner": "example",
+    "name": "fixture-repo",
+    "id": 1
+  },
+  "grouping": "rule",
+  "policy": {
+    "reopenResolved": true
+  },
+  "writer": "local",
+  "labels": [
+    "task-engine"
+  ],
+  "rules": {
+    "FP0302": {
+      "defectKind": "unsafe-guard-acceptance",
+      "title": "FP0302 accepts guards that do not prove safety",
+      "acceptanceCriteria": null
+    }
+  }
+}

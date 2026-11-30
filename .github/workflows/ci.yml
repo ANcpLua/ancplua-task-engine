@@ -1,0 +1,75 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    name: Engine (.NET)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: dotnet build ancplua-task-engine.slnx -warnaserror
+      # Includes the golden-export check: the committed fixtures/golden/task-export.json must be
+      # byte for byte what the engine exports now, because the extension's tests read it.
+      - run: dotnet test --solution ancplua-task-engine.slnx --no-build
+
+  extension:
+    name: Extension (Bun, Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      # Bun runs everything, as in save-media. The runner has a Node of its own, so tools start with
+      # --bun, and a node first on PATH that only fails turns any call to Node into a failed job.
+      - name: Fail on any call to node
+        run: |
+          mkdir -p "$RUNNER_TEMP/no-node"
+          printf '#!/bin/sh\necho "node was called: node $*" >&2\nexit 1\n' > "$RUNNER_TEMP/no-node/node"
+          chmod +x "$RUNNER_TEMP/no-node/node"
+          echo "$RUNNER_TEMP/no-node" >> "$GITHUB_PATH"
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+      - run: bunx --bun store-publish version
+      - run: bunx --bun store-publish lint
+      - run: bunx --bun store-publish readme --check
+      - run: bunx --bun playwright install --with-deps chromium
+        working-directory: extension
+      # Playwright's Chromium loads the unpacked build headless; claude.ai is routed to local fixtures.
+      - run: bun run test:e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ancplua-task-engine-chrome
+          path: |
+            extension/ancplua-task-engine-chrome-*.zip
+            extension/ancplua-task-engine-chrome-*.zip.sha256
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            extension/playwright-report/
+            extension/test-results/
+          if-no-files-found: ignore

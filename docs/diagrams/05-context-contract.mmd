@@ -1,0 +1,14 @@
+flowchart TD
+  preview["Title + hover preview: Input unknown, not reproducible"]
+  pinned["Pinned commit + findings: Versioned inputs with hashes"]
+  envelope["TaskEnvelope v1: schemas/task-envelope.schema.json"]
+  markdown["promptMarkdown: Evidence quoted as data · criteria · rules"]
+  json["TaskExport JSON: Identities · evidence hash · findings"]
+  code["Claude Code: Same prompt in a worktree"]
+  web["Claude on claude.ai: Copy · insert with readback · never sent"]
+  preview -.->|replaced by| envelope
+  pinned --> envelope
+  envelope --> markdown
+  envelope --> json
+  markdown --> code
+  json -->|side panel| web

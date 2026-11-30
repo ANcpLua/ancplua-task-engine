@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Task Engine</title>
+  <link rel="stylesheet" href="sidepanel.css">
+  <script type="module" src="sidepanel.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <div>
+      <p class="eyebrow">ANCPLUA / TASK ENGINE</p>
+      <h1>Tasks</h1>
+    </div>
+    <label class="button primary" for="import">Import</label>
+    <input id="import" type="file" accept=".json,application/json" multiple hidden>
+  </header>
+
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+
+  <main>
+    <section id="list-view" aria-label="Imported tasks">
+      <ul id="task-list" class="tasks"></ul>
+      <div id="empty" class="empty">
+        <p>No tasks yet.</p>
+        <p>Export tasks with <code>task-engine export --out tasks.json</code>, then import the file here.</p>
+      </div>
+    </section>
+
+    <section id="detail-view" hidden aria-label="Task">
+      <button id="back" class="link" type="button">← All tasks</button>
+
+      <div id="pending" class="banner" hidden>
+        <p>A newer version of this task was imported with different evidence.</p>
+        <div class="row">
+          <button id="use-new" class="button" type="button">Use new</button>
+          <button id="keep-current" class="button ghost" type="button">Keep current</button>
+        </div>
+      </div>
+
+      <p id="repo" class="meta"></p>
+      <h2 id="title"></h2>
+      <p id="key" class="meta mono"></p>
+
+      <div class="actions">
+        <button id="copy" class="button primary" type="button">Copy prompt</button>
+        <button id="open" class="button" type="button">Open Claude</button>
+        <button id="insert" class="button" type="button">Insert into Claude</button>
+      </div>
+      <div id="consent" class="banner" hidden>
+        <p>The Claude composer already holds text. Replace it with this prompt?</p>
+        <div class="row">
+          <button id="replace" class="button" type="button">Replace</button>
+          <button id="cancel-replace" class="button ghost" type="button">Cancel</button>
+        </div>
+      </div>
+
+      <h3>Findings</h3>
+      <ol id="findings" class="findings"></ol>
+
+      <h3>Acceptance criteria</h3>
+      <ol id="criteria" class="criteria"></ol>
+
+      <h3>Prompt</h3>
+      <p id="draft-state" class="meta"></p>
+      <textarea id="draft" spellcheck="false" aria-label="Prompt to hand to Claude"></textarea>
+      <div class="row">
+        <button id="reset" class="button ghost" type="button">Reset to engine prompt</button>
+        <button id="remove" class="button danger" type="button">Remove task</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

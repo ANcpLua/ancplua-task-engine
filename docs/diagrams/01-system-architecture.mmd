@@ -1,0 +1,23 @@
+flowchart TD
+  git["Local Git: Commits · worktrees"]
+  gh["GitHub API / gh: Issues · releases"]
+  scan["Analyzers & tests: SARIF · scan reports"]
+  collect["Context Collector: Pinned commit · input hashes · complete flag"]
+  discover["Task Discovery: Grouping by rule · stable ids · untrusted text quoted"]
+  reconcile["Reconciliation Engine: Pure plan · single writer · journal first"]
+  state["Local state: Scans · journal · writer lock"]
+  issues["GitHub Issues: Task records · people's decisions"]
+  render["TaskEnvelope + prompt: Full document · JSON export · deterministic bytes"]
+  claude["Claude Code: Worktree at the commit · run --launch"]
+  panel["Chrome side panel: claude.ai · copy · open · insert"]
+  git --> collect
+  gh --> collect
+  scan --> collect
+  collect --> discover
+  discover --> reconcile
+  reconcile --> state
+  reconcile -->|sync --apply| issues
+  state --> render
+  issues --> render
+  render --> claude
+  render -->|export| panel

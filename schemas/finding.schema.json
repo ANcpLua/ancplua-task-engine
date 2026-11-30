@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ANcpLua/ancplua-task-engine/schemas/finding.schema.json",
+  "title": "Finding",
+  "description": "One analyzer or test finding as the engine reads it from a scan report. Text fields are untrusted data.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ruleId", "severity", "message", "location"],
+  "properties": {
+    "ruleId": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "defectKind": { "type": ["string", "null"], "maxLength": 200, "description": "Defaults to the configured defect kind of the rule, then to ruleId." },
+    "severity": { "enum": ["error", "warning", "note"] },
+    "message": { "type": "string", "minLength": 1 },
+    "location": { "$ref": "#/$defs/location" },
+    "anchor": { "type": ["string", "null"], "description": "Semantic anchor, for example a fully qualified member name." },
+    "fingerprint": { "type": ["string", "null"], "description": "The scanner's stable fingerprint, if it has one." },
+    "scopeKey": { "type": ["string", "null"], "description": "Separates unrelated defects under one rule." }
+  },
+  "$defs": {
+    "location": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "startLine"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1, "description": "Relative to the repository root, forward slashes." },
+        "startLine": { "type": "integer", "minimum": 1 },
+        "startColumn": { "type": ["integer", "null"], "minimum": 1 },
+        "endLine": { "type": ["integer", "null"], "minimum": 1 },
+        "endColumn": { "type": ["integer", "null"], "minimum": 1 }
+      }
+    }
+  }
+}

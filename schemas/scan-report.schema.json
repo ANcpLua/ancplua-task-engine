@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ANcpLua/ancplua-task-engine/schemas/scan-report.schema.json",
+  "title": "ScanReport",
+  "description": "The engine's input: the findings of one scan at one commit.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "kind", "tool", "commit", "complete", "findings"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "kind": { "const": "ancplua.scan-report" },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 }
+      }
+    },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "complete": { "type": "boolean", "description": "False when the scan stopped early, skipped inputs or reported a failure." },
+    "findings": { "type": "array", "items": { "$ref": "finding.schema.json" } }
+  }
+}

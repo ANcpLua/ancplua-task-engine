@@ -1,0 +1,23 @@
+{
+  "name": "@ancplua-task-engine/extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chrome side panel for ancplua-task-engine task documents and their handoff to Claude.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "typecheck": "bun --bun tsc -p tsconfig.json --noEmit",
+    "test": "bun test tests/unit",
+    "package": "bun run build && bun scripts/package.ts",
+    "check": "bun run typecheck && bun run test && bun run package",
+    "test:e2e": "bun run build && bun --bun playwright test",
+    "test:e2e:headed": "TASK_ENGINE_HEADED=1 bun --bun playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/chrome": "0.3.9",
+    "ajv": "8.20.0",
+    "fflate": "0.8.3"
+  }
+}

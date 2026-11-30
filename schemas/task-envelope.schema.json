@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ANcpLua/ancplua-task-engine/schemas/task-envelope.schema.json",
+  "title": "TaskEnvelope",
+  "description": "One task with everything a person or Claude needs: identities, evidence, acceptance criteria and the full prompt. Produced by task-engine export; read by the Chrome extension.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "kind", "generator", "repository", "baseCommit", "run", "task"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "kind": { "const": "ancplua.task-envelope" },
+    "generator": { "$ref": "#/$defs/generator" },
+    "repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host", "owner", "name", "id", "stableId"],
+      "properties": {
+        "host": { "type": "string", "minLength": 1 },
+        "owner": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "id": { "type": "integer", "minimum": 1 },
+        "stableId": { "type": "string", "minLength": 1 }
+      }
+    },
+    "baseCommit": { "$ref": "#/$defs/commit" },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runKey", "complete", "tool", "inputs"],
+      "properties": {
+        "runKey": { "$ref": "#/$defs/hash" },
+        "complete": { "type": "boolean" },
+        "tool": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "version"],
+          "properties": { "name": { "type": "string" }, "version": { "type": "string" } }
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "sha256"],
+            "properties": { "name": { "type": "string", "minLength": 1 }, "sha256": { "$ref": "#/$defs/hash" } }
+          }
+        }
+      }
+    },
+    "task": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["taskId", "shortId", "readableKey", "ruleId", "defectKind", "scopeKey", "title", "evidenceHash", "findings", "acceptanceCriteria", "promptMarkdown"],
+      "properties": {
+        "taskId": { "$ref": "#/$defs/hash" },
+        "shortId": { "type": "string", "pattern": "^[0-9a-f]{12}$" },
+        "readableKey": { "type": "string", "minLength": 1 },
+        "ruleId": { "type": "string", "minLength": 1 },
+        "defectKind": { "type": "string", "minLength": 1 },
+        "scopeKey": { "type": "string" },
+        "title": { "type": "string", "minLength": 1 },
+        "evidenceHash": { "$ref": "#/$defs/hash" },
+        "findings": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/finding" } },
+        "acceptanceCriteria": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+        "promptMarkdown": { "type": "string", "minLength": 1 }
+      }
+    }
+  },
+  "$defs": {
+    "hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "generator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": { "name": { "const": "ancplua-task-engine" }, "version": { "type": "string", "minLength": 1 } }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["findingId", "ruleId", "defectKind", "severity", "message", "location", "anchor", "fingerprint"],
+      "properties": {
+        "findingId": { "$ref": "#/$defs/hash" },
+        "ruleId": { "type": "string", "minLength": 1 },
+        "defectKind": { "type": "string", "minLength": 1 },
+        "severity": { "enum": ["error", "warning", "note"] },
+        "message": { "type": "string", "minLength": 1 },
+        "location": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "startLine", "startColumn", "endLine", "endColumn"],
+          "properties": {
+            "path": { "type": "string", "minLength": 1 },
+            "startLine": { "type": "integer", "minimum": 1 },
+            "startColumn": { "type": ["integer", "null"], "minimum": 1 },
+            "endLine": { "type": ["integer", "null"], "minimum": 1 },
+            "endColumn": { "type": ["integer", "null"], "minimum": 1 }
+          }
+        },
+        "anchor": { "type": ["string", "null"] },
+        "fingerprint": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

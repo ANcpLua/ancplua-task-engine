@@ -1,0 +1,94 @@
+using System.Text;
+using Ancplua.TaskEngine.Model;
+
+namespace Ancplua.TaskEngine.State;
+
+public static class StateFiles
+{
+    private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
+
+    /// <summary>Writes a temporary file next to the target, flushes it to disk, then renames it into place.</summary>
+    public static void WriteAtomic(string path, string content)
+    {
+        var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        Directory.CreateDirectory(directory);
+        var temporary = Path.Combine(directory, $".{Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
+        try
+        {
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                var bytes = Utf8.GetBytes(content);
+                stream.Write(bytes);
+                stream.Flush(flushToDisk: true);
+            }
+            File.Move(temporary, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
+    }
+}
+
+/// <summary>
+/// Local state (docs/task-engine-spec.md, "Local state"). Scans and jobs live in the clone
+/// (<c>.taskengine/state/</c>, ignored by Git). The journal and the writer lock live once per
+/// repository in the user's state directory, so two clones on one machine share one lock and one
+/// journal. <c>--state DIR</c> puts everything in DIR, which isolates a test or a demonstration.
+/// </summary>
+public sealed class StateStore(string directory, string writerDirectory)
+{
+    public const string DefaultRelativePath = ".taskengine/state";
+
+    public string Directory { get; } = Path.GetFullPath(directory);
+
+    public string WriterDirectory { get; } = Path.GetFullPath(writerDirectory);
+
+    public string JournalPath => Path.Combine(WriterDirectory, "journal.jsonl");
+
+    public string LockPath => Path.Combine(WriterDirectory, "writer.lock");
+
+    public string JobsDirectory => Path.Combine(Directory, "jobs");
+
+    private string ScansDirectory => Path.Combine(Directory, "scans");
+
+    private string LatestPath => Path.Combine(Directory, "latest.json");
+
+    /// <param name="repository">Needed for the journal and lock location; commands that never write may pass null.</param>
+    /// <param name="variable">Reads XDG_STATE_HOME and HOME.</param>
+    public static StateStore For(string repositoryRoot, string? overrideDirectory, RepositoryRef? repository, Func<string, string?> variable)
+    {
+        if (overrideDirectory is not null) return new StateStore(overrideDirectory, overrideDirectory);
+        var scans = Path.Combine(repositoryRoot, DefaultRelativePath);
+        if (repository is null) return new StateStore(scans, scans);
+        var stateHome = variable("XDG_STATE_HOME") is { Length: > 0 } xdg
+            ? xdg
+            : Path.Combine(variable("HOME") ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "state");
+        return new StateStore(scans, Path.Combine(stateHome, "ancplua-task-engine", repository.Host, repository.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+    }
+
+    public void SaveScan(ScanResult scan)
+    {
+        StateFiles.WriteAtomic(Path.Combine(ScansDirectory, $"{scan.Run.RunKey}.json"), EngineJson.Serialize(scan));
+        StateFiles.WriteAtomic(LatestPath, EngineJson.Serialize(new LatestPointer(scan.Run.RunKey)));
+    }
+
+    public ScanResult LoadLatestScan()
+    {
+        if (!File.Exists(LatestPath))
+        {
+            throw new EngineException($"No scan in {Directory}. Run `task-engine scan --input FILE` first.");
+        }
+        var pointer = EngineJson.Deserialize<LatestPointer>(File.ReadAllText(LatestPath), LatestPath);
+        var path = Path.Combine(ScansDirectory, $"{pointer.RunKey}.json");
+        if (!File.Exists(path)) throw new EngineException($"{LatestPath} points at {pointer.RunKey}, but {path} is missing.");
+        var scan = EngineJson.Deserialize<ScanResult>(File.ReadAllText(path), path);
+        if (scan.SchemaVersion != ScanResult.CurrentSchemaVersion)
+        {
+            throw new EngineException($"{path}: stored scan version {scan.SchemaVersion} is not supported; run the scan again.");
+        }
+        return scan;
+    }
+
+    private sealed record LatestPointer(string RunKey);
+}

@@ -1,0 +1,29 @@
+{
+  "name": "ANcpLua Task Engine",
+  "zipPrefix": "ancplua-task-engine",
+  "zipDir": "extension",
+  "versionFrom": "extension/manifest.json",
+  "versionFiles": [
+    "extension/manifest.json",
+    "extension/package.json"
+  ],
+  "listing": "extension/store/listing.md",
+  "readme": "README.md",
+  "lint": {
+    "forbidden": [],
+    "textFiles": [
+      "extension/src/handoff.ts"
+    ],
+    "packageScript": "extension/scripts/package.ts"
+  },
+  "manifests": [
+    "extension/manifest.json"
+  ],
+  "images": [
+    { "path": "extension/store/images/icon-128.png", "size": "128x128" },
+    { "path": "extension/store/images/promo-440x280.png", "size": "440x280" },
+    { "path": "extension/store/images/screenshot-01-task.png", "size": "1280x800" },
+    { "path": "extension/store/images/screenshot-02-tasks.png", "size": "1280x800" }
+  ],
+  "stores": {}
+}

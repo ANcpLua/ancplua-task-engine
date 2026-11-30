@@ -1,0 +1,119 @@
+name: release
+
+# Publishing a GitHub release is the owner's approval to ship (docs/release.md). The build job checks
+# out exactly that tag, runs every gate and attaches the package to the release. The store job then
+# submits that same package to the Chrome Web Store. A pre-release gets the build job only; turning it
+# into a release later fires `released` and ships it. A manual run must be started from a tag (Use
+# workflow from: the tag), because the store credentials live in the chrome-web-store environment,
+# which only v* tags may use.
+
+on:
+  release:
+    types: [released, prereleased]
+  workflow_dispatch:
+    inputs:
+      chrome:
+        description: "release (upload and submit) or update (upload only)"
+        type: choice
+        default: release
+        options: [release, update]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.release.tag_name || github.ref_name }}
+
+jobs:
+  build:
+    name: Build, test and attach
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Require a tag
+        if: github.event_name == 'workflow_dispatch' && github.ref_type != 'tag'
+        run: |
+          echo "::error::Start this workflow from a release tag (Use workflow from: v<version>), not from a branch."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Fully qualified: a branch with the same name as the tag must never be built instead.
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - name: Check that the checkout is the tag
+        run: test "$(git rev-parse HEAD)" = "$(git rev-parse "refs/tags/$TAG^{commit}")"
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Fail on any call to node
+        run: |
+          mkdir -p "$RUNNER_TEMP/no-node"
+          printf '#!/bin/sh\necho "node was called: node $*" >&2\nexit 1\n' > "$RUNNER_TEMP/no-node/node"
+          chmod +x "$RUNNER_TEMP/no-node/node"
+          echo "$RUNNER_TEMP/no-node" >> "$GITHUB_PATH"
+      - run: bun install --frozen-lockfile
+
+      # Nothing is attached or uploaded unless the tag, manifest.json and package.json carry one version.
+      - run: bunx --bun store-publish version --tag "$TAG"
+
+      # The same gates as CI, on this exact revision; a green run elsewhere is not evidence for this tag.
+      - run: dotnet build ancplua-task-engine.slnx -warnaserror
+      - run: dotnet test --solution ancplua-task-engine.slnx --no-build
+      - run: bun run check
+      - run: bunx --bun store-publish lint
+      - run: bunx --bun playwright install --with-deps chromium
+        working-directory: extension
+      - run: bun run test:e2e
+
+      - name: Attach the package to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" extension/ancplua-task-engine-chrome-*.zip extension/ancplua-task-engine-chrome-*.zip.sha256 --clobber --repo "$GITHUB_REPOSITORY"
+
+  store:
+    name: Chrome Web Store
+    needs: build
+    if: github.event_name == 'workflow_dispatch' || github.event.action == 'released'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: chrome-web-store
+    env:
+      MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.chrome || 'release' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      # The package the build job tested and attached, byte for byte; its checksum is verified.
+      - name: Download the attached package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: extension
+        run: |
+          gh release download "$TAG" --pattern 'ancplua-task-engine-chrome-*' --repo "$GITHUB_REPOSITORY"
+          sha256sum -c ancplua-task-engine-chrome-*.zip.sha256
+      - name: Submit to the Chrome Web Store
+        env:
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+        run: |
+          if [ -z "$(jq -r '.stores.chrome.id // empty' store.config.json)" ]; then
+            echo "::notice::store.config.json names no Chrome Web Store item yet, so the package is only attached to the release. Create the item once (docs/release.md, 'The first release')."
+            exit 0
+          fi
+          bunx --bun store-publish chrome "$MODE"

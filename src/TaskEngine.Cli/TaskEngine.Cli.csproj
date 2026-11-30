@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <RootNamespace>Ancplua.TaskEngine.Cli</RootNamespace>
+        <AssemblyName>task-engine</AssemblyName>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../TaskEngine/TaskEngine.csproj" />
+    </ItemGroup>
+
+</Project>

@@ -1,0 +1,17 @@
+<Project Sdk="MSTest.Sdk">
+
+    <PropertyGroup>
+        <RootNamespace>Ancplua.TaskEngine.Tests</RootNamespace>
+        <AssemblyName>Ancplua.TaskEngine.Tests</AssemblyName>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../../src/TaskEngine/TaskEngine.csproj" />
+        <ProjectReference Include="../../src/TaskEngine.Cli/TaskEngine.Cli.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Content Include="../../fixtures/**/*" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+</Project>

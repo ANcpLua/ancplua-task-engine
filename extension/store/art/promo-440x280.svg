@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 280" width="440" height="280">
+  <rect width="440" height="280" fill="#111318"/>
+  <g transform="translate(28 30) scale(0.75)">
+    <rect x="4" y="4" width="120" height="120" rx="26" fill="#111318" stroke="#39424E" stroke-width="4"/>
+    <rect x="24" y="20" width="60" height="78" rx="10" fill="#1B2028" stroke="#F1F4F8" stroke-width="6"/>
+    <rect x="36" y="36" width="36" height="10" rx="5" fill="#A3E635"/>
+    <rect x="36" y="54" width="28" height="9" rx="4.5" fill="#A7B1C0"/>
+    <rect x="36" y="70" width="20" height="9" rx="4.5" fill="#A7B1C0"/>
+    <path d="M68 94 H102 M89 80 L103 94 L89 108" stroke="#76D9EE" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="140" y="58" fill="#A3E635" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="2">ANCPLUA / TASK ENGINE</text>
+  <text x="140" y="88" fill="#F1F4F8" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="22" font-weight="700">The whole task,</text>
+  <text x="140" y="114" fill="#F1F4F8" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="22" font-weight="700">not a preview.</text>
+  <text x="28" y="178" fill="#A7B1C0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="14">Read task documents from your own engine</text>
+  <text x="28" y="200" fill="#A7B1C0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="14">and hand their full prompt to Claude.</text>
+  <rect x="28" y="226" width="118" height="28" rx="8" fill="#A3E635"/>
+  <text x="87" y="245" fill="#111318" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" text-anchor="middle">Copy prompt</text>
+  <rect x="156" y="226" width="118" height="28" rx="8" fill="#1B2028" stroke="#39424E"/>
+  <text x="215" y="245" fill="#F1F4F8" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" text-anchor="middle">Open Claude</text>
+  <text x="412" y="245" fill="#76D9EE" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="12" text-anchor="end">Nothing is sent for you.</text>
+</svg>

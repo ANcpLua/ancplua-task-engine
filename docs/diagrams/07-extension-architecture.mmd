@@ -1,0 +1,15 @@
+flowchart TD
+  file["task-engine export: TaskExport JSON file"]
+  validate["Import and validate: Schema v1 · unknown versions refused"]
+  storage["chrome.storage.local: Envelopes · drafts · pending updates"]
+  panel["Side panel: Text set as text, never as HTML"]
+  copy["Copy prompt: Clipboard"]
+  open["Open Claude: New chat tab"]
+  insert["Insert into Claude: Readback · consent · no send"]
+  file --> validate
+  validate -->|same evidence: no-op| storage
+  storage --> panel
+  panel --> copy
+  panel --> open
+  panel --> insert
+  insert -.->|fails toward copy| copy

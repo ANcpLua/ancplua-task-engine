@@ -1,0 +1,18 @@
+flowchart TD
+  absent["No issue: No marker found"]
+  pending["Pending create: Outcome unknown"]
+  open["Open: Managed section current"]
+  resolved["Resolved: Closed as completed"]
+  person["A person decides: journal resolve · edit · close"]
+  conflict["Conflict: Duplicates · edited section"]
+  dismissed["Dismissed: Not planned · label"]
+  absent -->|create once| open
+  absent -->|timeout| pending
+  pending -->|adopt| open
+  pending -->|not found: blocked| person
+  open -->|evidence changed: update| open
+  open -->|--resolve| resolved
+  resolved -.->|finding back: reopen| open
+  open -->|not planned| dismissed
+  open --> conflict
+  conflict --> person

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ANcpLua/ancplua-task-engine/schemas/task-export.schema.json",
+  "title": "TaskExport",
+  "description": "What task-engine export writes: envelopes sorted by TaskId. Deterministic bytes for the same scan.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "kind", "generator", "envelopes"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "kind": { "const": "ancplua.task-export" },
+    "generator": { "$ref": "task-envelope.schema.json#/$defs/generator" },
+    "envelopes": { "type": "array", "items": { "$ref": "task-envelope.schema.json" } }
+  }
+}

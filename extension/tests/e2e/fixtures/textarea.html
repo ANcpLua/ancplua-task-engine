@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Textarea fixture</title></head>
+<body>
+  <main>
+    <form id="form"><textarea id="composer" aria-label="Message" rows="4"></textarea><button id="send" type="submit">Send</button></form>
+  </main>
+  <script>
+    window.sent = [];
+    window.inputEvents = 0;
+    const composer = document.getElementById("composer");
+    composer.addEventListener("input", () => window.inputEvents++);
+    document.getElementById("form").addEventListener("submit", event => { event.preventDefault(); window.sent.push("submit"); });
+    composer.addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey) window.sent.push("enter"); });
+  </script>
+</body></html>

@@ -1,0 +1,13 @@
+flowchart TD
+  core["Task Engine core: Pure plan from a snapshot"]
+  read["gh api, read: All pages · open and closed · PRs dropped"]
+  write["gh api, write: Create · update · reopen · resolve"]
+  issues["GitHub Issues: Marker + managed section"]
+  worktree["git worktree: Claude Code at the pinned commit"]
+  release["GitHub release: Owner's approval · CI to the store"]
+  core --> read
+  core -->|--apply| write
+  read --> issues
+  write --> issues
+  core -->|run| worktree
+  core -.-> release

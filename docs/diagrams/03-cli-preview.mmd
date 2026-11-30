@@ -1,0 +1,16 @@
+flowchart TD
+  init["init: Config with the repository id"]
+  scan["scan: --input or --sarif"]
+  suggest["suggest · show: Read-only view"]
+  prompt["prompt · export: Markdown · TaskExport JSON"]
+  plan["sync: Plan against Issues, dry run"]
+  run["run: Worktree job for Claude Code"]
+  apply["sync --apply: Lock · journal · re-read"]
+  journal["journal: Resolve an ambiguous create"]
+  init --> scan
+  scan --> suggest
+  scan --> prompt
+  scan --> plan
+  scan --> run
+  plan -->|review, then apply| apply
+  apply --> journal

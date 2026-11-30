@@ -1,0 +1,30 @@
+{
+  "name": "ancplua-task-engine",
+  "private": true,
+  "description": "Local task engine and a Chrome side panel that hands its full task prompts to Claude.",
+  "license": "Apache-2.0",
+  "author": "Alexander Nachtmann ANcpLua",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ANcpLua/ancplua-task-engine.git"
+  },
+  "type": "module",
+  "workspaces": [
+    "extension"
+  ],
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "packageManager": "bun@1.4.5",
+  "scripts": {
+    "check": "bun run --filter @ancplua-task-engine/extension check",
+    "test:e2e": "bun run --filter @ancplua-task-engine/extension test:e2e",
+    "package": "bun run --filter @ancplua-task-engine/extension package",
+    "diagrams": "bun scripts/render-diagrams.ts"
+  },
+  "devDependencies": {
+    "@ancplua/store-publish": "github:ANcpLua/store-publish#v1.7.0",
+    "@types/bun": "1.4.5",
+    "typescript": "7.0.2"
+  }
+}

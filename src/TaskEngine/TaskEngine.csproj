@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <RootNamespace>Ancplua.TaskEngine</RootNamespace>
+        <AssemblyName>Ancplua.TaskEngine</AssemblyName>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Ancplua.TaskEngine.Tests" />
+    </ItemGroup>
+
+</Project>
