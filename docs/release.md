@@ -17,7 +17,7 @@ later ships it.
 
 1. Raise the version in `extension/manifest.json` and `extension/package.json` together.
    `bunx --bun store-publish version` fails when they disagree.
-2. Run the gates in `AGENTS.md`; CI on `main` must be green for the commit.
+2. Run the gates in `CLAUDE.md`; CI on `main` must be green for the commit.
 3. Tell the owner the version and what changed. The owner publishes the release, for example with
    `gh release create v0.2.0 --generate-notes` or in the GitHub UI. The tag must be `v` plus the
    version; the workflow fails before attaching or uploading anything when they disagree.

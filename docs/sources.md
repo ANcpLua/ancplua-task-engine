@@ -9,7 +9,7 @@ relying on it after its date.
 | --- | --- | --- |
 | The Chrome Web Store API updates existing items only; item creation, listing and privacy tabs are dashboard work | `store-publish` `src/chrome.mjs` header comment (v1.6.2) | 2026-11-30 |
 | `store.config.json` may list only the stores an extension uses | `store-publish` v1.7.0 (`src/config.mjs`), tagged for this project | 2026-11-30 |
-| Google Chrome dropped the switches that side-load an unpacked extension; Playwright's `chromium` channel runs extensions headless | save-media `AGENTS.md`, citing Playwright's Chrome extensions guide | 2026-11-28 |
+| Google Chrome dropped the switches that side-load an unpacked extension; Playwright's `chromium` channel runs extensions headless | save-media `CLAUDE.md`, citing Playwright's Chrome extensions guide | 2026-11-28 |
 | `gh api --paginate` over `repos/OWNER/NAME/issues?state=all` returns pull requests too; the engine drops them | Live read of `ANcpLua/ancplua-fprog`: 23 entries, all pull requests | 2026-11-30 |
 | The publisher's Chrome Web Store credentials (`CWS_*`) are shared by the owner's extensions | Vitals key registry (`vitals keys`), entries for the OAuth client and refresh token | 2026-11-30 |
 | The design bundle `ancplua-task-engine-assets.zip` (v0.1) and `03-claude-code-build-runbook.md` are the predecessors of these docs; the `01-task-engine-prompt.md` and `02-chrome-extension-prompt.md` they cite were never written | The owner's `~/Downloads`; no copy of the two prompts exists on the Mac | 2026-11-30 |

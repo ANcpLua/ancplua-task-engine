@@ -45,7 +45,7 @@ file from `task-engine export`.
 | Extension | `bun install --frozen-lockfile`, `bun run check`, `bun run test:e2e` |
 
 `scripts/start-claude.sh` checks the toolchain and starts Claude Code on the next open phase. The
-agent rules are in [AGENTS.md](AGENTS.md); the state of each phase is in
+agent rules are in [CLAUDE.md](CLAUDE.md); the state of each phase is in
 [docs/implementation-status.md](docs/implementation-status.md).
 
 ## Release
