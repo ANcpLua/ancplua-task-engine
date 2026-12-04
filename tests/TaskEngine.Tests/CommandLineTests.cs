@@ -27,14 +27,19 @@ public sealed class CommandLineTests
 
     private sealed record Result(int Exit, string Out, string Error);
 
-    private async Task<Result> RunAsync(IReadOnlyList<string> argv, Func<RepositoryRef, TimeSpan, IIssueStore>? issues = null, string? writer = null)
+    private async Task<Result> RunAsync(
+        IReadOnlyList<string> argv,
+        Func<RepositoryRef, TimeSpan, IIssueStore>? issues = null,
+        string? writer = null,
+        string claudePath = "claude")
     {
         var output = new StringWriter { NewLine = "\n" };
         var error = new StringWriter { NewLine = "\n" };
         var env = new CliEnvironment(
             output, error, Directory.GetCurrentDirectory(), TimeProvider.System,
             issues ?? ((_, _) => throw new EngineException("GitHub is not reachable in this test.")),
-            name => name == "TASK_ENGINE_WRITER" ? writer : null);
+            name => name == "TASK_ENGINE_WRITER" ? writer : null,
+            claudePath);
         var exit = await CommandLine.RunAsync(argv, env, TestContext.CancellationToken);
         return new Result(exit, output.ToString(), error.ToString());
     }
@@ -150,6 +155,54 @@ public sealed class CommandLineTests
     [TestMethod]
     public async Task Running_the_same_job_twice_is_refused_without_again()
     {
+        var (commit, report, worktrees, common) = PrepareGitFixture();
+
+        await RunAsync(["scan", "--input", report, .. common]);
+        var first = await RunAsync(["run", "FP0101", "--worktree-root", worktrees, .. common]);
+        var second = await RunAsync(["run", "FP0101", "--worktree-root", worktrees, .. common]);
+        var again = await RunAsync(["run", "FP0101", "--again", "--worktree-root", worktrees, .. common]);
+
+        Assert.AreEqual(CommandLine.Success, first.Exit, first.Error);
+        Assert.AreEqual(CommandLine.Failure, second.Exit);
+        Assert.Contains("Pass --again", second.Error);
+        Assert.AreEqual(CommandLine.Success, again.Exit, again.Error);
+        Assert.HasCount(2, Directory.GetDirectories(worktrees));
+        Assert.AreEqual(commit, Git(Directory.GetDirectories(worktrees)[0], "rev-parse", "HEAD").Trim());
+    }
+
+    [TestMethod]
+    public async Task Launch_runs_claude_in_the_worktree_with_the_prompt_and_returns_its_exit_code()
+    {
+        var (commit, report, worktrees, common) = PrepareGitFixture();
+        var jobsState = common[3];
+        var capture = Path.Combine(state, "launch-capture");
+        Directory.CreateDirectory(capture);
+        var cwdFile = Path.Combine(capture, "cwd.txt");
+        var argcFile = Path.Combine(capture, "argc.txt");
+        var promptFile = Path.Combine(capture, "prompt.txt");
+        var callsFile = Path.Combine(capture, "calls.txt");
+        var standIn = CreateStandInClaude(cwdFile, argcFile, promptFile, callsFile, exitCode: 42);
+
+        var scan = await RunAsync(["scan", "--input", report, .. common]);
+        var launched = await RunAsync(["run", "FP0101", "--launch", "--worktree-root", worktrees, .. common], claudePath: standIn);
+        var duplicate = await RunAsync(["run", "FP0101", "--launch", "--worktree-root", worktrees, .. common], claudePath: standIn);
+
+        Assert.AreEqual(CommandLine.Success, scan.Exit, scan.Error);
+        Assert.AreEqual(42, launched.Exit, launched.Error);
+        Assert.DoesNotContain("Start Claude Code there with:", launched.Out);
+        var worktree = Assert.ContainsSingle(Directory.GetDirectories(worktrees));
+        Assert.AreEqual(commit, Git(worktree, "rev-parse", "HEAD").Trim());
+        Assert.AreEqual(Git(worktree, "rev-parse", "--show-toplevel").Trim(), File.ReadAllText(cwdFile).Trim());
+        Assert.AreEqual("1", File.ReadAllText(argcFile).Trim());
+        var storedPrompt = Assert.ContainsSingle(Directory.GetFiles(Path.Combine(jobsState, "jobs"), "prompt.md", SearchOption.AllDirectories));
+        Assert.AreEqual(File.ReadAllText(storedPrompt), File.ReadAllText(promptFile));
+        Assert.AreEqual(CommandLine.Failure, duplicate.Exit);
+        Assert.Contains("Pass --again", duplicate.Error);
+        Assert.HasCount(1, File.ReadAllLines(callsFile));
+    }
+
+    private (string Commit, string Report, string Worktrees, string[] Common) PrepareGitFixture()
+    {
         var repo = Path.Combine(state, "repo");
         Directory.CreateDirectory(repo);
         Git(repo, "init", "-q", "-b", "main");
@@ -163,18 +216,30 @@ public sealed class CommandLineTests
         File.WriteAllText(report, File.ReadAllText(fixtureScan).Replace(TestData.Commit, commit, StringComparison.Ordinal));
         var worktrees = Path.Combine(state, "worktrees");
         var common = new[] { "--repo", repo, "--state", Path.Combine(state, "jobs-state") };
+        return (commit, report, worktrees, common);
+    }
 
-        await RunAsync(["scan", "--input", report, .. common]);
-        var first = await RunAsync(["run", "FP0101", "--worktree-root", worktrees, .. common]);
-        var second = await RunAsync(["run", "FP0101", "--worktree-root", worktrees, .. common]);
-        var again = await RunAsync(["run", "FP0101", "--again", "--worktree-root", worktrees, .. common]);
+    private string CreateStandInClaude(string cwdFile, string argcFile, string promptFile, string callsFile, int exitCode)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("Shell stand-in requires POSIX /bin/sh.");
+            return "";
+        }
 
-        Assert.AreEqual(CommandLine.Success, first.Exit, first.Error);
-        Assert.AreEqual(CommandLine.Failure, second.Exit);
-        Assert.Contains("Pass --again", second.Error);
-        Assert.AreEqual(CommandLine.Success, again.Exit, again.Error);
-        Assert.HasCount(2, Directory.GetDirectories(worktrees));
-        Assert.AreEqual(commit, Git(Directory.GetDirectories(worktrees)[0], "rev-parse", "HEAD").Trim());
+        static string Sh(string value) => "'" + value.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
+
+        var script = Path.Combine(state, "fake-claude.sh");
+        File.WriteAllText(
+            script,
+            $"#!/bin/sh\n" +
+            $"pwd -P > {Sh(cwdFile)}\n" +
+            $"printf '%s' \"$#\" > {Sh(argcFile)}\n" +
+            $"printf '%s' \"$1\" > {Sh(promptFile)}\n" +
+            $"printf 'call\\n' >> {Sh(callsFile)}\n" +
+            $"exit {exitCode}\n");
+        File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        return script;
     }
 
     private static string Git(string directory, params string[] arguments)

@@ -29,7 +29,7 @@ public static partial class ScanInputs
     /// file becomes part of one scan; the scan is incomplete when any run reports a failed invocation
     /// or an error-level tool notification.
     /// </summary>
-    public static LoadedScan ReadSarif(string path, string? commitOverride)
+    public static LoadedScan ReadSarif(string path, string? commitOverride, string? repositoryRoot = null)
     {
         var (text, input) = ReadInput(path);
         using var document = ParseJson(text, path);
@@ -38,16 +38,26 @@ public static partial class ScanInputs
         {
             throw new EngineException($"{path}: not a SARIF log with runs.");
         }
+        var version = Optional(root, "version");
+        if (version is not null && version != "2.1.0")
+        {
+            throw new EngineException($"{path}: SARIF version \"{version}\" is not supported (expected 2.1.0; for Roslyn pass ErrorLog=file.sarif,version=2.1).");
+        }
 
+        var repoRoots = repositoryRoot is null ? null : CandidateRoots(repositoryRoot);
         ToolRef? tool = null;
         string? commit = commitOverride;
         var complete = true;
         var findings = new List<Finding>();
         foreach (var run in runs.EnumerateArray())
         {
-            var driver = run.GetProperty("tool").GetProperty("driver");
+            if (!run.TryGetProperty("tool", out var toolElement) || toolElement.ValueKind != JsonValueKind.Object
+                || !toolElement.TryGetProperty("driver", out var driver) || driver.ValueKind != JsonValueKind.Object)
+            {
+                throw new EngineException($"{path}: SARIF run is missing tool.driver (expected SARIF 2.1.0).");
+            }
             var runTool = new ToolRef(
-                driver.GetProperty("name").GetString() ?? "unknown",
+                Optional(driver, "name") ?? "unknown",
                 Optional(driver, "semanticVersion") ?? Optional(driver, "version") ?? "unknown");
             if (tool is not null && tool != runTool)
             {
@@ -64,7 +74,8 @@ public static partial class ScanInputs
             if (!run.TryGetProperty("results", out var results)) continue;
             foreach (var result in results.EnumerateArray())
             {
-                findings.Add(ToFinding(result, path));
+                if (IsSuppressed(result)) continue;
+                findings.Add(ToFinding(result, path, repoRoots));
             }
         }
 
@@ -72,6 +83,22 @@ public static partial class ScanInputs
         var report = new ScanReport(1, ScanReport.KindName, tool!, commit.ToLowerInvariant(), complete, findings);
         Validate(report, path);
         return new LoadedScan(report, [input]);
+    }
+
+    /// <summary>SARIF 2.1.0 §3.27.23: a suppression whose status is absent or "accepted" suppresses the result.</summary>
+    private static bool IsSuppressed(JsonElement result)
+    {
+        if (!result.TryGetProperty("suppressions", out var suppressions) || suppressions.ValueKind != JsonValueKind.Array)
+        {
+            return false;
+        }
+        foreach (var suppression in suppressions.EnumerateArray())
+        {
+            if (suppression.ValueKind != JsonValueKind.Object) continue;
+            var status = Optional(suppression, "status");
+            if (status is null or "accepted") return true;
+        }
+        return false;
     }
 
     private static bool RunCompleted(JsonElement run)
@@ -89,7 +116,7 @@ public static partial class ScanInputs
         return true;
     }
 
-    private static Finding ToFinding(JsonElement result, string path)
+    private static Finding ToFinding(JsonElement result, string path, IReadOnlyList<string>? repoRoots)
     {
         var ruleId = Optional(result, "ruleId")
             ?? (result.TryGetProperty("rule", out var rule) ? Optional(rule, "id") : null)
@@ -115,7 +142,7 @@ public static partial class ScanInputs
             ?? throw new EngineException($"{path}: result for {ruleId} has no artifact URI.");
         physical.TryGetProperty("region", out var region);
         var location = new SourceLocation(
-            NormalizePath(Uri.UnescapeDataString(uri)),
+            ResolveArtifactUri(uri, repoRoots),
             OptionalInt(region, "startLine") ?? 1,
             OptionalInt(region, "startColumn"),
             OptionalInt(region, "endLine"),
@@ -156,6 +183,68 @@ public static partial class ScanInputs
                 throw new EngineException($"{where}: location.path must be relative to the repository root, not \"{f.Location.Path}\".");
             }
         }
+    }
+
+    private static string ResolveArtifactUri(string uri, IReadOnlyList<string>? repoRoots)
+    {
+        if (repoRoots is not null
+            && Uri.TryCreate(uri, UriKind.Absolute, out var parsed)
+            && parsed.IsFile
+            && string.IsNullOrEmpty(parsed.Host))
+        {
+            var candidates = CandidateRoots(parsed.LocalPath);
+            foreach (var root in repoRoots)
+            {
+                foreach (var candidate in candidates)
+                {
+                    var relative = NormalizePath(Path.GetRelativePath(root, candidate));
+                    if (relative is not "." and not ".."
+                        && !relative.StartsWith("../", StringComparison.Ordinal)
+                        && !Path.IsPathRooted(relative)
+                        && !relative.Contains(":/", StringComparison.Ordinal))
+                    {
+                        return relative;
+                    }
+                }
+            }
+        }
+        return NormalizePath(Uri.UnescapeDataString(uri));
+    }
+
+    private static List<string> CandidateRoots(string path)
+    {
+        var full = Path.GetFullPath(path);
+        var resolved = ResolveSymlinks(full);
+        return string.Equals(full, resolved, StringComparison.Ordinal) ? [full] : [full, resolved];
+    }
+
+    private static string ResolveSymlinks(string fullPath)
+    {
+        var root = Path.GetPathRoot(fullPath);
+        if (string.IsNullOrEmpty(root)) return fullPath;
+        var current = root;
+        var segments = fullPath[root.Length..].Split(
+            [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+            StringSplitOptions.RemoveEmptyEntries);
+        foreach (var segment in segments)
+        {
+            var next = Path.Combine(current, segment);
+            if (Directory.Exists(next))
+            {
+                var target = new DirectoryInfo(next).ResolveLinkTarget(returnFinalTarget: true);
+                current = target?.FullName ?? next;
+            }
+            else if (File.Exists(next))
+            {
+                var target = new FileInfo(next).ResolveLinkTarget(returnFinalTarget: true);
+                current = target?.FullName ?? next;
+            }
+            else
+            {
+                current = next;
+            }
+        }
+        return Path.GetFullPath(current);
     }
 
     internal static string NormalizePath(string path)

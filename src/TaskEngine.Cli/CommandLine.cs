@@ -19,7 +19,8 @@ public sealed record CliEnvironment(
     string CurrentDirectory,
     TimeProvider Time,
     Func<RepositoryRef, TimeSpan, IIssueStore> IssueStore,
-    Func<string, string?> Variable)
+    Func<string, string?> Variable,
+    string ClaudePath = "claude")
 {
     public static CliEnvironment Process() => new(
         Console.Out,
@@ -142,7 +143,7 @@ public static class CommandLine
         if (input is not null && commit is not null) throw new UsageException("--commit applies to --sarif only; a scan report names its commit.");
 
         var config = EngineConfig.Load(c.Repo);
-        var loaded = input is not null ? ScanInputs.ReadScanReport(c.FullPath(input)) : ScanInputs.ReadSarif(c.FullPath(sarif!), commit);
+        var loaded = input is not null ? ScanInputs.ReadScanReport(c.FullPath(input)) : ScanInputs.ReadSarif(c.FullPath(sarif!), commit, c.Repo);
         var scan = TaskBuilder.Build(loaded, config);
         c.State.SaveScan(scan);
 
@@ -329,7 +330,7 @@ public static class CommandLine
             c.Out.WriteLine($"Start Claude Code there with: cd {Quote(job.Worktree)} && claude \"$(cat {Quote(job.PromptFile)})\"");
             return Success;
         }
-        return ClaudeCodeJob.Launch(job);
+        return ClaudeCodeJob.Launch(job, c.Env.ClaudePath);
     }
 
     private static string SingleSelector(Args args) => args.Positional switch

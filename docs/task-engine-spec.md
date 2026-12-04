@@ -52,12 +52,14 @@ complete scan can resolve tasks.
 
 ### SARIF 2.1.0
 
-`scan --sarif FILE` maps each result to a finding: `ruleId`, `level` to severity, `message.text`,
-the first physical location (URI relative to the repository root, region lines and columns), the
-first logical location's `fullyQualifiedName` as anchor, and `partialFingerprints` (sorted,
-joined) as fingerprint. The commit comes from `versionControlProvenance[0].revisionId`, or from
-`--commit`. A run whose invocation reports `executionSuccessful: false`, or with tool notifications
-at level `error`, is incomplete.
+`scan --sarif FILE` maps each active result to a finding: `ruleId`, `level` to severity, `message.text`,
+the first physical location (URI relative to the repository root, or a `file://` URI inside `--repo`
+as Roslyn emits, region lines and columns), the first logical location's `fullyQualifiedName` as anchor,
+and `partialFingerprints` (sorted, joined) as fingerprint. Results with an active SARIF suppression
+(status absent or `accepted`, such as `#pragma warning disable`) are skipped. Non-`2.1.0` SARIF files
+are rejected (for Roslyn, pass `ErrorLog=file.sarif,version=2.1`). The commit comes from
+`versionControlProvenance[0].revisionId`, or from `--commit`. A run whose invocation reports
+`executionSuccessful: false`, or with tool notifications at level `error`, is incomplete.
 
 ### Configuration (`.taskengine/config.json` in the target repository)
 

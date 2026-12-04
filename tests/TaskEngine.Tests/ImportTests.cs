@@ -107,6 +107,86 @@ public sealed class ImportTests
     }
 
     [TestMethod]
+    public void Sarif_file_uri_inside_repository_root_becomes_relative_and_outside_is_rejected()
+    {
+        var repo = Path.Combine(directory, "repo");
+        var source = Path.Combine(repo, "src", "Größe.cs");
+        Directory.CreateDirectory(Path.GetDirectoryName(source)!);
+        File.WriteAllText(source, "class C {}\n");
+        var insideUri = new Uri(source).AbsoluteUri;
+        var insideSarif = Sarif.Replace("./src/Gr%C3%B6%C3%9Fe.cs", insideUri, StringComparison.Ordinal);
+
+        var scan = ScanInputs.ReadSarif(Write("roslyn.sarif", insideSarif), commitOverride: null, repositoryRoot: repo);
+
+        var finding = Assert.ContainsSingle(scan.Report.Findings);
+        Assert.AreEqual("src/Größe.cs", finding.Location.Path);
+
+        var outsideUri = new Uri(Path.Combine(directory, "outside.cs")).AbsoluteUri;
+        var outsideSarif = Sarif.Replace("./src/Gr%C3%B6%C3%9Fe.cs", outsideUri, StringComparison.Ordinal);
+        var error = Assert.Throws<EngineException>(() => ScanInputs.ReadSarif(Write("outside.sarif", outsideSarif), commitOverride: null, repositoryRoot: repo));
+        Assert.Contains("relative to the repository root", error.Message);
+    }
+
+    [TestMethod]
+    public void Sarif_suppressed_results_are_skipped_unless_under_review_or_rejected()
+    {
+        const string sarif = """
+            {
+              "version": "2.1.0",
+              "runs": [{
+                "tool": { "driver": { "name": "Microsoft (R) Visual C# Compiler", "semanticVersion": "5.12.0" } },
+                "invocations": [{ "executionSuccessful": true }],
+                "results": [
+                  {
+                    "ruleId": "AL1000", "level": "error", "message": { "text": "active" },
+                    "locations": [{ "physicalLocation": { "artifactLocation": { "uri": "src/A.cs" }, "region": { "startLine": 1 } } }]
+                  },
+                  {
+                    "ruleId": "AL1000", "level": "error", "message": { "text": "pragma" },
+                    "suppressions": [{ "kind": "inSource" }],
+                    "locations": [{ "physicalLocation": { "artifactLocation": { "uri": "src/A.cs" }, "region": { "startLine": 2 } } }]
+                  },
+                  {
+                    "ruleId": "AL1000", "level": "error", "message": { "text": "accepted" },
+                    "suppressions": [{ "kind": "external", "status": "accepted" }],
+                    "locations": [{ "physicalLocation": { "artifactLocation": { "uri": "src/A.cs" }, "region": { "startLine": 3 } } }]
+                  },
+                  {
+                    "ruleId": "AL1000", "level": "error", "message": { "text": "underReview" },
+                    "suppressions": [{ "kind": "external", "status": "underReview" }],
+                    "locations": [{ "physicalLocation": { "artifactLocation": { "uri": "src/A.cs" }, "region": { "startLine": 4 } } }]
+                  },
+                  {
+                    "ruleId": "AL1000", "level": "error", "message": { "text": "rejected" },
+                    "suppressions": [{ "kind": "external", "status": "rejected" }],
+                    "locations": [{ "physicalLocation": { "artifactLocation": { "uri": "src/A.cs" }, "region": { "startLine": 5 } } }]
+                  }
+                ]
+              }]
+            }
+            """;
+
+        var scan = ScanInputs.ReadSarif(Write("suppressed.sarif", sarif), commitOverride: TestData.Commit);
+
+        Assert.AreSequenceEqual(["active", "underReview", "rejected"], scan.Report.Findings.Select(f => f.Message).ToArray());
+    }
+
+    [TestMethod]
+    public void Sarif_1_0_is_rejected_with_an_engine_error()
+    {
+        const string sarif10 = """
+            {
+              "version": "1.0.0",
+              "runs": [{ "tool": { "name": "Microsoft (R) Visual C# Compiler", "version": "5.12.0" }, "results": [] }]
+            }
+            """;
+
+        var error = Assert.Throws<EngineException>(() => ScanInputs.ReadSarif(Write("v1.sarif", sarif10), commitOverride: TestData.Commit));
+
+        Assert.Contains("2.1.0", error.Message);
+    }
+
+    [TestMethod]
     public void The_fixture_report_imports_with_its_input_hash()
     {
         var scan = ScanInputs.ReadScanReport(Path.Combine(TestData.Fixtures, "findings", "fixture.scan.json"));
