@@ -223,7 +223,7 @@ const diagrams: Diagram[] = [
     subtitle: "Each phase ends with its gate and a dated entry in docs/implementation-status.md.",
     nodes: [
       { id: "p1", title: "1. Engine and reconciliation", sub: "Identity · plan · journal · export · Gate A", x: 200, y: 150, w: 600, accent: "lime" },
-      { id: "p2", title: "2. Discovery sources", sub: "SARIF from the owner's analyzers and test runs", x: 200, y: 280, w: 600, accent: "cyan" },
+      { id: "p2", title: "2. Discovery sources", sub: "SARIF from Alexander's analyzers and test runs", x: 200, y: 280, w: 600, accent: "cyan" },
       { id: "p3", title: "3. Claude Code execution", sub: "Worktree at the commit · job identity · review", x: 200, y: 410, w: 600, accent: "cyan" },
       { id: "p4", title: "4. Chrome side panel for claude.ai", sub: "Released to the Chrome Web Store from a GitHub release", x: 200, y: 540, w: 600, accent: "lime" },
     ],
@@ -259,7 +259,7 @@ const diagrams: Diagram[] = [
       { id: "write", title: "gh api, write", sub: "Create · update · reopen · resolve", x: 530, y: 300, w: 410, accent: "cyan" },
       { id: "issues", title: "GitHub Issues", sub: "Marker + managed section", x: 300, y: 450, w: 400 },
       { id: "worktree", title: "git worktree", sub: "Claude Code at the pinned commit", x: 60, y: 600, w: 410 },
-      { id: "release", title: "GitHub release", sub: "Owner's approval · CI to the store", x: 530, y: 600, w: 410 },
+      { id: "release", title: "GitHub release", sub: "Alexander's approval · CI to the store", x: 530, y: 600, w: 410 },
     ],
     edges: [
       { from: "core", to: "read" }, { from: "core", to: "write", label: "--apply" },
@@ -293,7 +293,7 @@ const diagrams: Diagram[] = [
     title: "From release to store",
     subtitle: "Publishing a GitHub release is the approval; CI does the rest on that exact tag.",
     nodes: [
-      { id: "owner", title: "Owner publishes a release", sub: "Tag v<version>", x: 300, y: 150, w: 400, accent: "lime" },
+      { id: "owner", title: "Alexander publishes a release", sub: "Tag v<version>", x: 300, y: 150, w: 400, accent: "lime" },
       { id: "version", title: "Version check", sub: "Tag = manifest = package.json", x: 300, y: 280, w: 400 },
       { id: "engine", title: "Engine gates", sub: "Build -warnaserror · tests · golden", x: 36, y: 410, w: 440 },
       { id: "ext", title: "Extension gates", sub: "Typecheck · unit · package · Chromium E2E", x: 524, y: 410, w: 440 },

@@ -1,7 +1,7 @@
 # Releasing the extension
 
-For the human and for agents preparing a release: how a version gets from `main` to the Chrome Web
-Store, what is automatic, and the one step that is the human's, because it publishes outside
+For Alexander and for agents preparing a release: how a version gets from `main` to the Chrome Web
+Store, what is automatic, and the one step that is Alexander's, because it publishes outside
 github.com/ANcpLua.
 
 ## The rule
@@ -19,7 +19,7 @@ later ships it.
 1. Raise the version in `extension/manifest.json` and `extension/package.json` together.
    `bunx --bun store-publish version` fails when they disagree.
 2. Run the gates in `CLAUDE.md`; CI on `main` must be green for the commit.
-3. Tell the human the version and what changed. The human publishes the release, or asks an agent
+3. Tell Alexander the version and what changed. Alexander publishes the release, or asks an agent
    to publish that one, for example with
    `gh release create v0.2.0 --generate-notes` or in the GitHub UI. The tag must be `v` plus the
    version; the workflow fails before attaching or uploading anything when they disagree.
@@ -75,7 +75,7 @@ From `v0.1.1` on, every published GitHub release reaches the store by itself.
 
 Agents do dashboard work with the `chrome-web-store` skill (`~/.claude/skills/chrome-web-store`,
 from the dotfiles): Claude in Chrome cannot script Web Store pages, so the skill drives a second
-Chrome with its own profile from Bun and Playwright, and the human only signs in. Use it again when
+Chrome with its own profile from Bun and Playwright, and Alexander only signs in. Use it again when
 the listing text, images or privacy answers change; the API does not carry them.
 
 ## Checking the result

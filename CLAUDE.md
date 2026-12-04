@@ -101,4 +101,4 @@ These come from the design and protect the repositories the engine works on:
 Publishing a GitHub release ships the extension: the release workflow builds, tests, packages and
 uploads it to the Chrome Web Store and submits it for review (`docs/release.md`). That submission
 publishes outside github.com/ANcpLua, so agents prepare a release (version bump, changelog, green
-CI) and the human publishes the GitHub release, or asks an agent to publish that one.
+CI) and Alexander publishes the GitHub release, or asks an agent to publish that one.
