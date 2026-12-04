@@ -3,7 +3,7 @@
 For the agent or person building or changing the extension in `extension/`: what it shows, how it
 hands a prompt to Claude, which permissions it may hold, and how it is tested. It replaces the
 extension prompt (`02-chrome-extension-prompt.md`) the 2026-11-29 runbook refers to, which was
-never written to disk. The owner limited the targets to claude.ai in Google Chrome on 2026-11-30.
+never written to disk. Since 2026-11-30 the targets are limited to claude.ai in Google Chrome.
 
 ## What it is
 

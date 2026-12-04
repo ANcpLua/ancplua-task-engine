@@ -6,8 +6,8 @@ identities stable and GitHub free of duplicates, and why. The commands and gates
 [chrome-extension-spec.md](chrome-extension-spec.md).
 
 Status: design v0.2, 2026-11-30. It consolidates the design bundle of 2026-11-29 (v0.1) and the
-build runbook of the same day, minus everything that targeted vendors other than Anthropic. The
-owner limited the project to Claude and Chrome on 2026-11-30.
+build runbook of the same day, minus everything that targeted vendors other than Anthropic. Since
+2026-11-30 the project is limited to Claude and Chrome.
 
 ## 1. The problem it solves
 
@@ -165,7 +165,7 @@ separate, user-triggered step with a readback check. Details in
 
 1. Engine: fixtures, import, identity, pure reconciler, read-only GitHub listing, guarded apply,
    prompt and export (Gate A).
-2. Discovery sources beyond fixtures: SARIF from the owner's analyzers and test runs.
+2. Discovery sources beyond fixtures: SARIF from the ANcpLua analyzers and test runs.
 3. Claude Code execution in worktrees.
 4. Chrome side panel for claude.ai, released to the Chrome Web Store from a GitHub release.
 

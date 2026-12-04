@@ -10,7 +10,7 @@ Last updated: 2026-11-30, engine 0.1.0, extension 0.1.0.
 | Phase | State | Evidence |
 | --- | --- | --- |
 | 1. Engine and reconciliation | Done, Gate A met | 57 MSTest tests; offline CLI run on `fixtures/`; live read-only sync against a public repository |
-| 2. Discovery sources | Partly: SARIF 2.1.0 and the engine's scan report import | Import tests; no SARIF from the owner's analyzers has been imported yet |
+| 2. Discovery sources | Partly: SARIF 2.1.0 and the engine's scan report import | Import tests; no SARIF from the ANcpLua analyzers has been imported yet |
 | 3. Claude Code execution | Built: `run` prepares a worktree job; `--launch` starts `claude` | Job identity and worktree tested with a real Git repository; `--launch` not exercised by a test |
 | 4. Chrome side panel | Built and tested against local claude.ai-shaped pages | 20 unit and 13 Playwright tests in Chromium; package built and checked |
 | Release to the Chrome Web Store | 0.1.0 released on GitHub and submitted to the store on 2026-11-30; pending review | Release run 46350092139; store API status `PENDING_REVIEW` for 0.1.0; `docs/release.md` |
@@ -124,5 +124,5 @@ America/Los_Angeles and Asia/Tokyo gave the release's SHA-256 `02f3dc38…356f` 
    import `fixtures/golden/task-export.json`, Insert, confirm the prompt is in the composer and
    unsent. Record the date and Chrome version here.
 2. When the store has reviewed 0.1.0, record the result here; `store-publish chrome status` shows it.
-3. Import SARIF from the owner's analyzers (for example ancplua-fprog) and record the result.
+3. Import SARIF from the ANcpLua analyzers (for example ancplua-fprog) and record the result.
 4. A test for `run --launch` with a stand-in `claude` executable.

@@ -1,6 +1,6 @@
 name: release
 
-# Publishing a GitHub release is the owner's approval to ship (docs/release.md). The build job checks
+# Publishing a GitHub release ships it (docs/release.md). The build job checks
 # out exactly that tag, runs every gate and attaches the package to the release. The store job then
 # submits that same package to the Chrome Web Store. A pre-release gets the build job only; turning it
 # into a release later fires `released` and ships it. A manual run must be started from a tag (Use

@@ -1,11 +1,12 @@
 # Releasing the extension
 
-For the owner and for agents preparing a release: how a version gets from `main` to the Chrome Web
-Store, what is automatic, and the one step that is the owner's.
+For the human and for agents preparing a release: how a version gets from `main` to the Chrome Web
+Store, what is automatic, and the one step that is the human's, because it publishes outside
+github.com/ANcpLua.
 
 ## The rule
 
-Publishing a GitHub release is the owner's approval. Everything after it is automatic: the release
+Publishing a GitHub release ships the version. Everything after it is automatic: the release
 workflow builds, tests and packages the extension at the release's tag, attaches the zip and its
 checksum to the release, then submits exactly that zip to the Chrome Web Store for review. No one
 clicks through the store dashboard for a normal release.
@@ -18,7 +19,8 @@ later ships it.
 1. Raise the version in `extension/manifest.json` and `extension/package.json` together.
    `bunx --bun store-publish version` fails when they disagree.
 2. Run the gates in `CLAUDE.md`; CI on `main` must be green for the commit.
-3. Tell the owner the version and what changed. The owner publishes the release, for example with
+3. Tell the human the version and what changed. The human publishes the release, or asks an agent
+   to publish that one, for example with
    `gh release create v0.2.0 --generate-notes` or in the GitHub UI. The tag must be `v` plus the
    version; the workflow fails before attaching or uploading anything when they disagree.
 
@@ -43,7 +45,7 @@ or `update` (upload only), for example after the store refused an upload because
 was still open.
 
 The store step uses [`store-publish`](https://github.com/ANcpLua/store-publish) (v1.7.0, which lets
-a configuration list the Chrome Web Store alone), the CLI the owner's other extensions publish
+a configuration list the Chrome Web Store alone), the CLI the other ANcpLua extensions publish
 with, and the Chrome Web Store API v2. Its credentials `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`,
 `CWS_REFRESH_TOKEN` and `CWS_PUBLISHER_ID` are secrets of the `chrome-web-store` environment, which
 only `v*` tags may use, so a workflow run from a branch never sees them. They are the same publisher
@@ -63,8 +65,8 @@ screenshots, the privacy answers and the permission justifications are dashboard
    from `extension/store/images/`, privacy answers from `extension/store/privacy-fields.md`, the
    privacy policy URL (`docs/privacy-policy.md` on GitHub), short reviewer test instructions;
    distribution Free, Public, all regions.
-3. The GitHub release `v0.1.0` was published on the owner's instruction; the workflow attached the zip and skipped the
-   store step because `store.config.json` named no item yet. The draft's package was then replaced
+3. The GitHub release `v0.1.0` was published; the workflow attached the zip and skipped the store
+   step because `store.config.json` named no item yet. The draft's package was then replaced
    with the release's zip, so the store reviews the release's bytes, and the item was submitted for
    review with automatic publishing after approval.
 4. The item id went into `store.config.json` (`stores.chrome`), and the README table was regenerated.
@@ -73,7 +75,7 @@ From `v0.1.1` on, every published GitHub release reaches the store by itself.
 
 Agents do dashboard work with the `chrome-web-store` skill (`~/.claude/skills/chrome-web-store`,
 from the dotfiles): Claude in Chrome cannot script Web Store pages, so the skill drives a second
-Chrome with its own profile from Bun and Playwright, and the owner only signs in. Use it again when
+Chrome with its own profile from Bun and Playwright, and the human only signs in. Use it again when
 the listing text, images or privacy answers change; the API does not carry them.
 
 ## Checking the result
