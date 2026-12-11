@@ -60,9 +60,11 @@ the switches that side-load an unpacked extension (Playwright's Chrome extension
 
 ## Warnings
 
-What the compiler, the .NET analyzers and Rider report as a warning comes from the shared rule set. The root
-`Directory.Build.props` references the package `ANcpLua.NET.Sdk`, which brings the rule files and four analysis
-properties and nothing else; the set's spec is `docs/specs/shared-rule-set.md` in `ANcpLua/ANcpLua.NET.Sdk`.
+What the compiler, the .NET analyzers and Rider report as a warning comes from the shared rule set. Since
+2026-12-11 the root `Directory.Build.props` names the MSBuild SDK `ANcpLua.NET.Sdk` first (`<Sdk Name=... />`) and
+`global.json` pins its version under `msbuild-sdks`; it brings the rule files and the defaults `LangVersion`,
+`Nullable`, `ImplicitUsings` and `GenerateDocumentationFile`, and no package. The set's spec is
+`docs/specs/shared-rule-set.md` in `ANcpLua/ANcpLua.NET.Sdk`; its README section "Moving to 6.0" says what 6.0 changed.
 
 - `ref warnings ancplua-task-engine.slnx --gate -c Debug` builds the solution in place and runs the pinned `jb`
   (RefTrace and JetBrains.ReSharper.GlobalTools are pinned in `.config/dotnet-tools.json`). It prints each warning and
@@ -76,7 +78,7 @@ properties and nothing else; the set's spec is `docs/specs/shared-rule-set.md` i
   the one deviation is `csharp_style_namespace_declarations = file_scoped:warning`. There is no `#pragma warning
   disable`, `[SuppressMessage]` or `NoWarn` in the repository, and the gate's output has no line that the code cannot
   remove, so there is no file of accepted lines.
-- Raise `ANcpLua.NET.Sdk` in `Directory.Build.props`, then run the gate: a newer set can report new findings.
+- Raise `ANcpLua.NET.Sdk` in `global.json`, then run the gate: a newer set can report new findings.
 
 ## Engine rules
 

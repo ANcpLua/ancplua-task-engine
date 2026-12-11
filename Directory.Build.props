@@ -1,8 +1,15 @@
 <Project>
+    <!-- The shared rule set and the project-neutral defaults (ANcpLua.NET.Sdk 6, pinned in global.json under
+         msbuild-sdks; docs/specs/shared-rule-set.md in ANcpLua/ANcpLua.NET.Sdk): what the compiler, the .NET
+         analyzers and Rider report as a warning, for every project, plus LangVersion, Nullable, ImplicitUsings,
+         GenerateDocumentationFile and warnings as errors in CI and Release. The gate's step `ref warnings`
+         (CLAUDE.md, "Warnings") fails on every warning or error under the set. -->
+    <Sdk Name="ANcpLua.NET.Sdk" />
+
     <PropertyGroup>
         <TargetFramework>net11.0</TargetFramework>
-        <Nullable>enable</Nullable>
-        <ImplicitUsings>enable</ImplicitUsings>
+        <!-- Unconditional: the SDK turns warnings into errors only in CI and Release, this repository in
+             every build, so a local Debug build fails as the gate does. -->
         <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
         <InvariantGlobalization>true</InvariantGlobalization>
         <!-- The engine version is part of every export. Keep the Git commit out of it, so the same
@@ -12,12 +19,4 @@
         <Authors>Alexander Nachtmann</Authors>
         <Product>ancplua-task-engine</Product>
     </PropertyGroup>
-
-    <!-- The shared rule set (ANcpLua.NET.Sdk, docs/specs/shared-rule-set.md): what the compiler, the .NET
-         analyzers and Rider report as a warning, for every project. Referenced as a package, ANcpLua.NET.Sdk
-         brings its rule files and four analysis properties and nothing else: no assembly and no dependency.
-         The gate's step `ref warnings` (CLAUDE.md, "Warnings") fails on every warning or error under the set. -->
-    <ItemGroup>
-        <PackageReference Include="ANcpLua.NET.Sdk" Version="5.1.19" PrivateAssets="all"/>
-    </ItemGroup>
 </Project>
