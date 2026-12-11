@@ -3,7 +3,7 @@
 What is built and verified, with the commands that verified it. Update this file with every phase;
 write what was not verified as plainly as what was.
 
-Last updated: 2026-12-04, engine 0.1.0, extension 0.1.0.
+Last updated: 2026-12-11, engine 0.1.0, extension 0.1.0.
 
 ## Phases
 
@@ -67,6 +67,22 @@ same); the composer search is generic and refuses rather than guesses when it fi
 Live check, read-only: `task-engine init --owner ANcpLua --name ancplua-fprog` read the repository
 id (1439069675) through `gh`; `task-engine sync` read all pages of its issue list (23 entries, all
 pull requests), dropped the pull requests and planned three creates without writing anything.
+
+## Warnings gate
+
+Since 2026-12-11 the engine's gate also runs `dotnet tool run ref warnings ancplua-task-engine.slnx --gate
+-c Debug` (CLAUDE.md, "Warnings"), which fails on every warning or error of the build and of Rider's
+inspections under the shared rule set of ANcpLua.NET.Sdk 5.1.19. Measured on this Mac on 2026-12-11 with
+RefTrace 0.19.0, jb 2026.3.1 and SDK 11.0.101, in Debug, the gate's configuration:
+
+| Run | Build warnings | Rider warnings |
+| --- | --- | --- |
+| The repository's own rules, before | 0 | 22 (`InconsistentNaming` 13, `InvalidXmlDocComment` 3, `RedundantExplicitArrayCreation` 3, `RedundantNameQualifier` 2, `AccessToDisposedClosure` 1) |
+| With the set | 4 (`CA2016`, all four also reported by Rider) | 4 |
+| With the set, after the four fixes | 0 | 0 |
+
+The step failed on a scratch file with an unused private method and a block-scoped namespace (exit 1,
+IDE0051 and CA1822 from build and Rider, `ArrangeNamespaceBody` from Rider alone); the file was not committed.
 
 ## GitHub Actions
 

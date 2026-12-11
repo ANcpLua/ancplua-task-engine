@@ -1,5 +1,6 @@
 root = true
 
+# Layout of every file. The shared rule set has no line for these.
 [*]
 charset = utf-8
 end_of_line = lf
@@ -11,9 +12,12 @@ indent_size = 2
 [*.{cs,csproj,props,targets,slnx}]
 indent_size = 4
 
+# What the compiler, the .NET analyzers and Rider report as a warning comes from the shared rule set of
+# ANcpLua.NET.Sdk (docs/specs/shared-rule-set.md in ANcpLua/ANcpLua.NET.Sdk), and so does the code style that a
+# cleanup applies. A key below is a place where this repository differs from the set, with its reason.
 [*.cs]
+# 29 of the 30 C# files declare a file-scoped namespace (Program.cs has none, counted 2026-12-11); the suffix makes Rider's ArrangeNamespaceBody a warning, so a block-scoped one fails the gate. The set has IDE0161 off and nothing for ArrangeNamespaceBody.
 csharp_style_namespace_declarations = file_scoped:warning
-dotnet_sort_system_directives_first = true
 
 [*.md]
 trim_trailing_whitespace = false

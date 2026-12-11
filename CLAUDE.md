@@ -44,6 +44,8 @@ Run the gate for what you changed before you commit.
 # Engine
 dotnet build ancplua-task-engine.slnx -warnaserror
 dotnet test --solution ancplua-task-engine.slnx
+dotnet tool restore
+dotnet tool run ref warnings ancplua-task-engine.slnx --gate -c Debug   # warnings of the build and of Rider
 
 # Extension (from the repository root)
 bun install --frozen-lockfile
@@ -55,6 +57,26 @@ bun run test:e2e       # Playwright Chromium with the built extension, local fix
 `extension/`. It runs on that Chromium, not on the installed Google Chrome, because Chrome removed
 the switches that side-load an unpacked extension (Playwright's Chrome extensions guide, read
 2026-11-28 for save-media).
+
+## Warnings
+
+What the compiler, the .NET analyzers and Rider report as a warning comes from the shared rule set. The root
+`Directory.Build.props` references the package `ANcpLua.NET.Sdk`, which brings the rule files and four analysis
+properties and nothing else; the set's spec is `docs/specs/shared-rule-set.md` in `ANcpLua/ANcpLua.NET.Sdk`.
+
+- `ref warnings ancplua-task-engine.slnx --gate -c Debug` builds the solution in place and runs the pinned `jb`
+  (RefTrace and JetBrains.ReSharper.GlobalTools are pinned in `.config/dotnet-tools.json`). It prints each warning and
+  error with its rule and engine, and any of them fails the gate, in CI (`ci.yml`, `release.yml`) as on this Mac.
+  Without `--gate` it lists the same findings with their rule documents, and `--files <file>...` limits it to the files
+  you changed.
+- Fix a finding by a text edit where it is reported, then run again: the set holds only rules whose fix is such an
+  edit, and the second run shows whether the fix brought a new finding.
+- A rule that is wrong for this repository is switched once, in `.editorconfig` under `[*.cs]` with the reason in a
+  comment above the key, so the decision stands in one place instead of a suppression at each finding. On 2026-12-11
+  the one deviation is `csharp_style_namespace_declarations = file_scoped:warning`. There is no `#pragma warning
+  disable`, `[SuppressMessage]` or `NoWarn` in the repository, and the gate's output has no line that the code cannot
+  remove, so there is no file of accepted lines.
+- Raise `ANcpLua.NET.Sdk` in `Directory.Build.props`, then run the gate: a newer set can report new findings.
 
 ## Engine rules
 

@@ -29,6 +29,10 @@ jobs:
       # Includes the golden-export check: the committed fixtures/golden/task-export.json must be
       # byte for byte what the engine exports now, because the extension's tests read it.
       - run: dotnet test --solution ancplua-task-engine.slnx --no-build
+      # The shared rule set decides what a warning is (CLAUDE.md, "Warnings"): ref builds the solution in place
+      # and runs the pinned jb, and fails on a warning or an error of either engine.
+      - run: dotnet tool restore
+      - run: dotnet tool run ref warnings ancplua-task-engine.slnx --gate -c Debug
 
   extension:
     name: Extension (Bun, Chromium)

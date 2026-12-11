@@ -12,4 +12,12 @@
         <Authors>Alexander Nachtmann</Authors>
         <Product>ancplua-task-engine</Product>
     </PropertyGroup>
+
+    <!-- The shared rule set (ANcpLua.NET.Sdk, docs/specs/shared-rule-set.md): what the compiler, the .NET
+         analyzers and Rider report as a warning, for every project. Referenced as a package, ANcpLua.NET.Sdk
+         brings its rule files and four analysis properties and nothing else: no assembly and no dependency.
+         The gate's step `ref warnings` (CLAUDE.md, "Warnings") fails on every warning or error under the set. -->
+    <ItemGroup>
+        <PackageReference Include="ANcpLua.NET.Sdk" Version="5.1.19" PrivateAssets="all"/>
+    </ItemGroup>
 </Project>

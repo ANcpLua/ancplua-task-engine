@@ -68,6 +68,8 @@ jobs:
       # The same gates as CI, on this exact revision; a green run elsewhere is not evidence for this tag.
       - run: dotnet build ancplua-task-engine.slnx -warnaserror
       - run: dotnet test --solution ancplua-task-engine.slnx --no-build
+      - run: dotnet tool restore
+      - run: dotnet tool run ref warnings ancplua-task-engine.slnx --gate -c Debug
       - run: bun run check
       - run: bunx --bun store-publish lint
       - run: bunx --bun playwright install --with-deps chromium
