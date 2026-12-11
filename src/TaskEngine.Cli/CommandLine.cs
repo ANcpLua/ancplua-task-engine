@@ -67,7 +67,7 @@ public static class CommandLine
         {
             if (argv.Count == 0 || argv[0] is "help" or "--help" or "-h")
             {
-                await env.Out.WriteLineAsync(HelpText);
+                await env.Out.WriteLineAsync(HelpText, cancellationToken);
                 return argv.Count == 0 ? Usage : Success;
             }
             var args = Args.Parse(argv, FlagNames);
@@ -88,14 +88,15 @@ public static class CommandLine
                 _ => throw new UsageException($"Unknown command '{args.Command}'. Run `task-engine help`."),
             };
         }
+        // The error message is written also when the run was cancelled, so it does not take the token.
         catch (UsageException e)
         {
-            await env.Error.WriteLineAsync($"task-engine: {e.Message}");
+            await env.Error.WriteLineAsync($"task-engine: {e.Message}", CancellationToken.None);
             return Usage;
         }
         catch (EngineException e)
         {
-            await env.Error.WriteLineAsync($"task-engine: {e.Message}");
+            await env.Error.WriteLineAsync($"task-engine: {e.Message}", CancellationToken.None);
             return Failure;
         }
     }
@@ -129,7 +130,7 @@ public static class CommandLine
             : long.TryParse(idText, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed : throw new UsageException("--id must be a number.");
         var config = new EngineConfig(1, new RepositoryRef(host, owner, name, id));
         config.Save(c.Repo);
-        await c.Out.WriteLineAsync($"Wrote {path} for {owner}/{name} (id {id}).");
+        await c.Out.WriteLineAsync($"Wrote {path} for {owner}/{name} (id {id}).", cancellationToken);
         return Success;
     }
 
