@@ -52,8 +52,8 @@ public sealed class SymlinkEditorConfigControlTests
             Assert.Contains("CS0168", linked,
                 $"The build through a symlinked folder honours .editorconfig now (dotnet/msbuild#15801, dotnet/roslyn#85538), SDK " +
                 $"{await SdkVersionAsync(real)}. Remove the workaround: delete the rule \"Build from the real path…\" in CLAUDE.md, " +
-                "section Tooling. The ANcpLua dotfiles' workarounds go too: the MSBUILDDISABLEFEATURESFROMVERSION export and " +
-                "Ancplua.ProjectPathSpelling.targets (docs/mac/dotnet.md and test_upstream_canaries there). Then delete this test.\n" + linked);
+                "section Tooling. The ANcpLua dotfiles' workaround goes too: Ancplua.ProjectPathSpelling.targets " +
+                "(docs/mac/dotnet.md and test_upstream_canaries there). Then delete this test.\n" + linked);
         }
         finally
         {
@@ -111,8 +111,9 @@ public sealed class SymlinkEditorConfigControlTests
             start.Environment.Remove(name);
         // A shell keeps the folder as typed in PWD, which is how a build sees the link.
         start.Environment["PWD"] = folder;
-        // This Mac's dotfiles work around the bug for every build (docs/mac/dotnet.md there): an opt-out of MSBuild's
-        // change wave in MSBUILDDISABLEFEATURESFROMVERSION and Ancplua.ProjectPathSpelling.targets. The test needs the bug.
+        // This Mac's dotfiles work around the bug for every build with Ancplua.ProjectPathSpelling.targets (docs/mac/dotnet.md
+        // there); until 2026-12-13 also with MSBuild's change-wave opt-out, which the MSBuild variables above clear. The test
+        // needs the bug.
         start.Environment["AncpluaUseProjectPathSpelling"] = "false";
         using var process = Process.Start(start) ?? throw new InvalidOperationException("dotnet did not start");
         var output = process.StandardOutput.ReadToEndAsync();
