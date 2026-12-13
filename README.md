@@ -10,7 +10,7 @@ Local-first. Git-native. Idempotent. Claude only.
 
 ## Use the engine
 
-Requires the .NET SDK from `global.json` (11.0.100) and, for GitHub, an authenticated `gh`.
+Requires the .NET SDK from `global.json` (11.0.101 on 2026-12-13) and, for GitHub, an authenticated `gh`.
 
 ```sh
 alias task-engine='dotnet run --project ~/RiderProjects/ancplua-task-engine/src/TaskEngine.Cli --'

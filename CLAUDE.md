@@ -63,7 +63,9 @@ the switches that side-load an unpacked extension (Playwright's Chrome extension
 What the compiler, the .NET analyzers and Rider report as a warning comes from the shared rule set. Since
 2026-12-11 the root `Directory.Build.props` names the MSBuild SDK `ANcpLua.NET.Sdk` first (`<Sdk Name=... />`) and
 `global.json` pins its version under `msbuild-sdks`; it brings the rule files and the defaults `LangVersion`,
-`Nullable`, `ImplicitUsings` and `GenerateDocumentationFile`, and no package. The set's spec is
+`Nullable`, `ImplicitUsings` and `GenerateDocumentationFile`. Since 6.1 it also installs the analyzer package
+`ANcpLua.Ward` in every C# project, and since 6.2 the banned-API list (RS0030, `Config/BannedSymbols.txt` in the
+package); with 6.2.1 on 2026-12-13 neither reports anything here. The set's spec is
 `docs/specs/shared-rule-set.md` in `ANcpLua/ANcpLua.NET.Sdk`; its README section "Moving to 6.0" says what 6.0 changed.
 
 - `ref warnings ancplua-task-engine.slnx --gate -c Debug` builds the solution in place and runs the pinned `jb`
@@ -111,7 +113,7 @@ These come from the design and protect the repositories the engine works on:
 
 ## Tooling
 
-- .NET: the SDK in `global.json` (11.0.100), MSTest 4.5 on Microsoft.Testing.Platform. Build from
+- .NET: the SDK in `global.json` (11.0.101 on 2026-12-13), MSTest 4.5 on Microsoft.Testing.Platform. Build from
   the real path, not through a symlinked folder: a build in a symlinked folder ignores the
   `[*.cs]` sections of `.editorconfig` (observed 2026-11-27 with SDK 11.0.100; dotnet/roslyn issue
   85538).
