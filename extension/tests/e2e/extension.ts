@@ -55,6 +55,7 @@ export async function launch(): Promise<Session> {
     async panel() {
       const page = await context.newPage();
       await page.goto(`${own}sidepanel.html`);
+      await page.waitForSelector('html[data-ready="true"]');
       return page;
     },
     async claude(path = "/new") {

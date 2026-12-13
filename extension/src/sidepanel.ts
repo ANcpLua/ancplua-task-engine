@@ -239,3 +239,4 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 
 render();
+document.documentElement.dataset.ready = "true";
