@@ -65,7 +65,8 @@ public sealed class CommandLineTests
     [TestMethod]
     public async Task Offline_the_local_commands_and_a_snapshot_plan_still_work()
     {
-        await FixtureAsync("scan", "--input", fixtureScan);
+        var scan = await FixtureAsync("scan", "--input", fixtureScan);
+        Assert.AreEqual(CommandLine.Success, scan.Exit, scan.Error);
 
         var prompt = await FixtureAsync("prompt", "TEST-FAIL");
         var plan = await FixtureAsync("sync", "--remote-snapshot", Path.Combine(TestData.Fixtures, "github", "issues-snapshot.json"));
@@ -102,7 +103,8 @@ public sealed class CommandLineTests
     [TestMethod]
     public async Task Apply_refuses_a_snapshot_and_a_process_that_is_not_the_configured_writer()
     {
-        await FixtureAsync("scan", "--input", fixtureScan);
+        var scan = await FixtureAsync("scan", "--input", fixtureScan);
+        Assert.AreEqual(CommandLine.Success, scan.Exit, scan.Error);
 
         var snapshot = await FixtureAsync("sync", "--apply", "--remote-snapshot", "x.json");
         var wrongWriter = await RunAsync(["sync", "--apply", "--repo", fixtureRepo, "--state", state], (_, _) => new FakeIssueStore(), writer: "ci");
@@ -115,7 +117,8 @@ public sealed class CommandLineTests
     [TestMethod]
     public async Task Apply_through_the_cli_journals_and_the_journal_resolves_by_hand()
     {
-        await FixtureAsync("scan", "--input", fixtureScan);
+        var scan = await FixtureAsync("scan", "--input", fixtureScan);
+        Assert.AreEqual(CommandLine.Success, scan.Exit, scan.Error);
         var github = new FakeIssueStore();
         github.Faults.Enqueue(Fault.TimeoutBeforeWrite);
 
@@ -133,7 +136,8 @@ public sealed class CommandLineTests
     [TestMethod]
     public async Task Apply_refuses_when_the_repository_id_on_github_differs_from_the_configuration()
     {
-        await FixtureAsync("scan", "--input", fixtureScan);
+        var scan = await FixtureAsync("scan", "--input", fixtureScan);
+        Assert.AreEqual(CommandLine.Success, scan.Exit, scan.Error);
         var github = new FakeIssueStore { RepositoryId = 999 };
 
         var apply = await RunAsync(["sync", "--apply", "--repo", fixtureRepo, "--state", state], (_, _) => github);
@@ -157,7 +161,8 @@ public sealed class CommandLineTests
     {
         var (commit, report, worktrees, common) = PrepareGitFixture();
 
-        await RunAsync(["scan", "--input", report, .. common]);
+        var scan = await RunAsync(["scan", "--input", report, .. common]);
+        Assert.AreEqual(CommandLine.Success, scan.Exit, scan.Error);
         var first = await RunAsync(["run", "FP0101", "--worktree-root", worktrees, .. common]);
         var second = await RunAsync(["run", "FP0101", "--worktree-root", worktrees, .. common]);
         var again = await RunAsync(["run", "FP0101", "--again", "--worktree-root", worktrees, .. common]);
