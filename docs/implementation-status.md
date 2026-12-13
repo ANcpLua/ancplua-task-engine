@@ -3,7 +3,7 @@
 What is built and verified, with the commands that verified it. Update this file with every phase;
 write what was not verified as plainly as what was.
 
-Last updated: 2026-12-11, engine 0.1.0, extension 0.1.0.
+Last updated: 2026-12-13, engine 0.1.0, extension 0.1.0.
 
 ## Phases
 
@@ -13,7 +13,7 @@ Last updated: 2026-12-11, engine 0.1.0, extension 0.1.0.
 | 2. Discovery sources | Partly: SARIF 2.1.0 (incl. Roslyn `<ErrorLog>...,version=2.1</ErrorLog>`) and the engine's scan report import | Import tests (`file://` URI relativization, active suppressions skipped, SARIF 1.0 rejected); live Roslyn 5.12.0 + `ANcpLua.Analyzers` 3.0.0 SARIF 2.1.0 roundtrip on 2026-12-04 (3 raw results -> 2 active tasks `AL1000`/`AL1309`, `#pragma`-suppressed `AL1000` skipped) |
 | 3. Claude Code execution | Built: `run` prepares a worktree job; `--launch` starts `claude` | Job identity, worktree and `--launch` (cwd, prompt argument, exit-code forwarding, duplicate refusal) tested with a real Git repository and a stand-in POSIX executable (`CommandLineTests`) |
 | 4. Chrome side panel | Built and tested against local claude.ai-shaped pages | 20 unit and 13 Playwright tests in Chromium; package built and checked |
-| Release to the Chrome Web Store | 0.1.0 released on GitHub and submitted to the store on 2026-11-30; pending review | Release run 46350092139; store API status `PENDING_REVIEW` for 0.1.0; `docs/release.md` |
+| Release to the Chrome Web Store | 0.1.0 released on GitHub, submitted on 2026-11-30 and live in the store | Release run 46350092139; the store page shows 0.1.0, "Updated November 30, 2026" (checked 2026-12-13); `docs/release.md` |
 
 ## Gate A (docs/task-engine-spec.md)
 
@@ -96,7 +96,7 @@ its `.sha256`; the store job skipped with its notice because `store.config.json`
 https://github.com/ANcpLua/ancplua-task-engine/actions/runs/46350092139. The store item
 `dlfpgbenlijfjadhehphgjlhdhjgikpf` was then created in the dashboard, given that zip, and submitted
 for review; `store-publish chrome status` read `PENDING_REVIEW` for version 0.1.0 with the same
-credentials CI uses. The upload path of the release workflow (`store-publish chrome release`) runs
+credentials CI uses. It passed review: on 2026-12-13 the store page showed 0.1.0 live. The upload path of the release workflow (`store-publish chrome release`) runs
 for the first time with `v0.1.1`.
 
 ## The extension, per target
@@ -139,5 +139,4 @@ America/Los_Angeles and Asia/Tokyo gave the release's SHA-256 `02f3dc38…356f` 
 1. Check Insert on the real claude.ai: load `extension/dist-chrome` unpacked, open a new chat,
    import `fixtures/golden/task-export.json`, Insert, confirm the prompt is in the composer and
    unsent. Record the date and Chrome version here.
-2. When the store has reviewed 0.1.0, record the result here; `store-publish chrome status` shows it.
-3. Import SARIF from a full `ANcpLua` repository build (for example `ancplua-fprog`) once ready; minimal Roslyn 5.12.0 + `ANcpLua.Analyzers` 3.0.0 probe verified on 2026-12-04.
+2. Import SARIF from a full `ANcpLua` repository build (for example `ancplua-fprog`) once ready; minimal Roslyn 5.12.0 + `ANcpLua.Analyzers` 3.0.0 probe verified on 2026-12-04.
