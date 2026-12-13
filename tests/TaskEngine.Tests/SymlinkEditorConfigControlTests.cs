@@ -52,7 +52,8 @@ public sealed class SymlinkEditorConfigControlTests
             Assert.Contains("CS0168", linked,
                 $"The build through a symlinked folder honours .editorconfig now (dotnet/msbuild#15801, dotnet/roslyn#85538), SDK " +
                 $"{await SdkVersionAsync(real)}. Remove the workaround: delete the rule \"Build from the real path…\" in CLAUDE.md, " +
-                "section Tooling. Then delete this test.\n" + linked);
+                "section Tooling. The ANcpLua dotfiles' workarounds go too: the MSBUILDDISABLEFEATURESFROMVERSION export and " +
+                "Ancplua.ProjectPathSpelling.targets (docs/mac/dotnet.md and test_upstream_canaries there). Then delete this test.\n" + linked);
         }
         finally
         {

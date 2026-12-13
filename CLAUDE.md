@@ -115,8 +115,10 @@ These come from the design and protect the repositories the engine works on:
 
 - .NET: the SDK in `global.json` (11.0.101 on 2026-12-13), MSTest 4.5 on Microsoft.Testing.Platform. Build from
   the real path, not through a symlinked folder: a build in a symlinked folder ignores the
-  `[*.cs]` sections of `.editorconfig` (observed 2026-11-27 with SDK 11.0.100; dotnet/roslyn issue
-  85538).
+  `[*.cs]` sections of `.editorconfig` (observed 2026-11-27 with SDK 11.0.100, measured 2026-12-09 with
+  11.0.101; one bug, filed as dotnet/msbuild issue 15801 and dotnet/roslyn issue 85538).
+  `SymlinkEditorConfigControlTests` turns red when the SDK that `global.json` pins no longer has it; then
+  this rule goes.
 - Bun is the only JavaScript runtime. Scripts start tools with `bun --bun` or `bunx --bun`, never
   `node`, `npm` or `npx`; CI fails on any call to `node`, as in save-media. The Bun version is
   pinned in `package.json` (`packageManager`) and `mise.toml`; change both together.
