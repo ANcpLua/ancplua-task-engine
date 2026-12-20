@@ -24,7 +24,7 @@
       "name": "@ancplua/store-publish",
       "version": "1.7.0",
       "bin": {
-        "store-publish": "./bin/store-publish.mjs",
+        "store-publish": "./src/bin.mjs",
       },
     },
   },

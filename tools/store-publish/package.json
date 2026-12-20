@@ -6,7 +6,7 @@
   "author": "Alexander Nachtmann ANcpLua",
   "type": "module",
   "bin": {
-    "store-publish": "./bin/store-publish.mjs"
+    "store-publish": "./src/bin.mjs"
   },
   "engines": {
     "node": ">=22.11.0"
