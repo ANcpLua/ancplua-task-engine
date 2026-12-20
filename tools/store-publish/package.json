@@ -1,0 +1,18 @@
+{
+  "name": "@ancplua/store-publish",
+  "version": "1.7.0",
+  "description": "One CLI to upload, publish and inspect a browser extension on the Chrome Web Store, Microsoft Edge Add-ons and Firefox Add-ons, driven by a store.config.json in the extension repo.",
+  "license": "Apache-2.0",
+  "author": "Alexander Nachtmann ANcpLua",
+  "type": "module",
+  "bin": {
+    "store-publish": "./bin/store-publish.mjs"
+  },
+  "engines": {
+    "node": ">=22.11.0"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "private": true
+}

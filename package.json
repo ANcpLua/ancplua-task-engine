@@ -10,7 +10,8 @@
   },
   "type": "module",
   "workspaces": [
-    "extension"
+    "extension",
+    "tools/store-publish"
   ],
   "engines": {
     "bun": ">=1.5.0"
@@ -23,7 +24,7 @@
     "diagrams": "bun scripts/render-diagrams.ts"
   },
   "devDependencies": {
-    "@ancplua/store-publish": "github:ANcpLua/store-publish#v1.7.0",
+    "@ancplua/store-publish": "workspace:*",
     "@types/bun": "1.5.0",
     "typescript": "7.0.2"
   }
