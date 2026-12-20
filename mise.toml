@@ -1,7 +1,7 @@
 # Bun for the extension and the scripts. Keep this pin equal to "packageManager" in package.json;
 # CI reads that field through setup-bun. .NET comes from global.json (mise ignores .NET on this Mac).
 [tools]
-bun = "1.4.5"
+bun = "1.5.0"
 
 [env]
 DOTNET_NOLOGO = "1"

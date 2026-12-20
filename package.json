@@ -13,9 +13,9 @@
     "extension"
   ],
   "engines": {
-    "bun": ">=1.4.5"
+    "bun": ">=1.5.0"
   },
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "scripts": {
     "check": "bun run --filter @ancplua-task-engine/extension check",
     "test:e2e": "bun run --filter @ancplua-task-engine/extension test:e2e",
@@ -24,7 +24,7 @@
   },
   "devDependencies": {
     "@ancplua/store-publish": "github:ANcpLua/store-publish#v1.7.0",
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "typescript": "7.0.2"
   }
 }
