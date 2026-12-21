@@ -9,10 +9,8 @@ hand its full prompt to Claude.
 ## Scope: Claude and Chrome only
 
 As of 2026-11-30 this project supports Claude by Anthropic and Google Chrome, nothing else. The
-only agent adapter is Claude Code; the only browser target is claude.ai in Chrome. Do not add adapters, provider integrations, browsers or stores for other vendors. The
-earlier drafts (a design bundle and a build runbook from 2026-11-29) were consolidated into
-`docs/` with everything else removed; the drafts are not in this repository, so `docs/` is the
-current text.
+only agent adapter is Claude Code; the only browser target is claude.ai in Chrome. Do not add
+adapters, provider integrations, browsers or stores for other vendors.
 
 ## Where things are
 
@@ -31,10 +29,9 @@ current text.
 
 ## Order of work
 
-Build and verify the engine before the extension: the extension imports the engine's real
-export, so it cannot be tested against anything else. Gate A in `docs/task-engine-spec.md` must
-pass before extension work starts. Record each phase's real result in
-`docs/implementation-status.md`, including what was not verified.
+The extension's tests read the engine's real export (`fixtures/golden/task-export.json`), so when a
+change touches both, change and verify the engine first. The open work is the "Next" list in
+`docs/implementation-status.md`; record real results there, including what was not verified.
 
 ## Gates
 
