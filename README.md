@@ -44,7 +44,7 @@ file from `task-engine export`.
 | Engine | `dotnet build ancplua-task-engine.slnx -warnaserror`, `dotnet test --solution ancplua-task-engine.slnx`, and `dotnet tool restore` with `dotnet tool run ref warnings ancplua-task-engine.slnx --gate -c Debug` (the build's and Rider's warnings; [CLAUDE.md](CLAUDE.md), "Warnings") |
 | Extension | `bun install --frozen-lockfile`, `bun run check`, `bun run test:e2e` |
 
-`scripts/start-claude.sh` checks the toolchain and starts Claude Code on the next open phase. The
+`scripts/start-claude.sh` checks the toolchain and starts Claude Code on the next open item. The
 agent rules are in [CLAUDE.md](CLAUDE.md); the state of each phase is in
 [docs/implementation-status.md](docs/implementation-status.md).
 

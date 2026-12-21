@@ -21,11 +21,11 @@ adapters, provider integrations, browsers or stores for other vendors.
 | `docs/chrome-extension-spec.md` | The extension's behavior, permissions and tests |
 | `docs/release.md` | How a GitHub release reaches the Chrome Web Store |
 | `docs/implementation-status.md` | What is built and verified, with commands and results |
-| `schemas/` | JSON Schemas for `Finding` and `TaskEnvelope`, shared by engine and extension |
+| `schemas/` | JSON Schemas: scan report and finding (engine input), task envelope and task export (engine output, read by the extension) |
 | `src/`, `tests/` | The .NET engine (`TaskEngine`, `TaskEngine.Cli`) and its tests |
 | `extension/` | The Chrome extension (Bun, TypeScript, Manifest V3) and its tests |
 | `fixtures/` | Synthetic findings and the engine's golden export the extension tests read |
-| `scripts/start-claude.sh` | Checks the toolchain and starts Claude Code with the next phase |
+| `scripts/start-claude.sh` | Checks the toolchain and starts Claude Code on the next open item |
 
 ## Order of work
 
@@ -125,5 +125,5 @@ These come from the design and protect the repositories the engine works on:
 
 Publishing a GitHub release ships the extension: the release workflow builds, tests, packages and
 uploads it to the Chrome Web Store and submits it for review (`docs/release.md`). That submission
-publishes outside github.com/ANcpLua, so agents prepare a release (version bump, changelog, green
+publishes outside github.com/ANcpLua, so agents prepare a release (version bump, release notes, green
 CI) and Alexander publishes the GitHub release, or asks an agent to publish that one.
