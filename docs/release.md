@@ -73,10 +73,9 @@ screenshots, the privacy answers and the permission justifications are dashboard
 
 From `v0.1.1` on, every published GitHub release reaches the store by itself.
 
-Agents do dashboard work with the `chrome-web-store` skill (`~/.claude/skills/chrome-web-store`,
-from the dotfiles): Claude in Chrome cannot script Web Store pages, so the skill drives a second
-Chrome with its own profile from Bun and Playwright, and Alexander only signs in. Use it again when
-the listing text, images or privacy answers change; the API does not carry them.
+Dashboard work, which is what changes the listing text, images or privacy answers (the API does not
+carry them), goes to a Neon chat: Claude in Chrome cannot script Web Store pages, and Neon brings its
+own way in (Alexander, 2026-12-22). A Claude skill named `chrome-web-store` did it until that day.
 
 ## Checking the result
 
