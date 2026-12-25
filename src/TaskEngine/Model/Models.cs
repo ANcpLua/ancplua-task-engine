@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Ancplua.TaskEngine.Model;
 
-[JsonConverter(typeof(JsonStringEnumConverter<Severity>))]
+[JsonConverter(typeof(StrictStringEnumConverter<Severity>))]
 public enum Severity
 {
     [JsonStringEnumMemberName("error")] Error,

@@ -53,6 +53,7 @@ describe("validation agrees with the JSON Schema on broken input", () => {
     ["no findings", d => { d.envelopes[0].task.findings = []; }, "findings needs at least 1"],
     ["bad severity", d => { d.envelopes[0].task.findings[0].severity = "fatal"; }, "severity"],
     ["foreign generator", d => { d.envelopes[0].generator.name = "someone-else"; }, "generator.name"],
+    ["empty tool name", d => { d.envelopes[0].run.tool.name = ""; }, "tool.name"],
   ];
   for (const [name, mutate, message] of cases) {
     test(name, () => {

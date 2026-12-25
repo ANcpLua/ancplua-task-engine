@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -58,7 +59,8 @@ public sealed partial class GhCliIssueStore(RepositoryRef repository, TimeSpan t
         var result = await RunAsync(ghPath, ["api", "--hostname", host, $"repos/{owner}/{name}", "--jq", ".id"], null, timeout, cancellationToken);
         if (result.TimedOut || result.ExitCode != 0 || !long.TryParse(result.Stdout.Trim(), out var id))
         {
-            throw new EngineException($"Could not read the id of {owner}/{name} with gh: {result.Stderr.Trim()} Pass --id instead.");
+            var reason = result.TimedOut ? $"timed out after {timeout.TotalSeconds:0} s." : result.Stderr.Trim();
+            throw new EngineException($"Could not read the id of {owner}/{name} with gh: {reason} Pass --id instead.");
         }
         return id;
     }
@@ -83,8 +85,8 @@ public sealed partial class GhCliIssueStore(RepositoryRef repository, TimeSpan t
         if (result.TimedOut) throw new RemoteAmbiguousException($"{command} timed out after {timeout.TotalSeconds:0} s.");
         if (result.ExitCode == 0) return result.Stdout;
 
-        var status = HttpStatus().Match(result.Stderr + result.Stdout);
-        if (status.Success && status.Groups["status"].Value.StartsWith('4'))
+        var status = HttpStatus().Match(result.Stderr);
+        if (status.Success && status.Groups["status"].Value is ['4', ..] code && code is not ("408" or "499"))
         {
             throw new RemoteRejectedException($"{command}: GitHub refused the request: {result.Stderr.Trim()}");
         }
@@ -107,7 +109,16 @@ public sealed partial class GhCliIssueStore(RepositoryRef repository, TimeSpan t
         start.Environment["GH_PROMPT_DISABLED"] = "1";
         start.Environment["GH_NO_UPDATE_NOTIFIER"] = "1";
 
-        using var process = Process.Start(start) ?? throw new EngineException($"Could not start {fileName}.");
+        Process? started;
+        try
+        {
+            started = Process.Start(start);
+        }
+        catch (Win32Exception e)
+        {
+            throw new EngineException($"Could not start {fileName}: {e.Message}", e);
+        }
+        using var process = started ?? throw new EngineException($"Could not start {fileName}.");
         var stdout = process.StandardOutput.ReadToEndAsync(cancellationToken);
         var stderr = process.StandardError.ReadToEndAsync(cancellationToken);
 
@@ -138,9 +149,16 @@ public sealed partial class GhCliIssueStore(RepositoryRef repository, TimeSpan t
             }
             await process.WaitForExitAsync(deadline.Token);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
-            process.Kill(entireProcessTree: true);
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+            if (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
             return new ProcessResult(-1, "", "", TimedOut: true);
         }
         return new ProcessResult(process.ExitCode, await stdout, await stderr, TimedOut: false);

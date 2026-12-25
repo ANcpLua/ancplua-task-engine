@@ -30,9 +30,10 @@ export async function openClaude(): Promise<void> {
   await chrome.tabs.create({ url: CLAUDE_NEW_CHAT });
 }
 
-/** The person's agreement to replace the composer text of one tab, as it was when they agreed. */
+/** The person's agreement to replace the composer text of one tab at one URL, as it was when they agreed. */
 export interface Consent {
   readonly tabId: number;
+  readonly url: string;
   readonly fingerprint: string;
 }
 
@@ -50,28 +51,31 @@ export function isChatUrl(url: string | undefined): boolean {
 }
 
 /** The tab the person is looking at in the panel's window, if it is a Claude chat. */
-async function activeChatTab(): Promise<{ readonly tabId: number } | InsertOutcome> {
+async function activeChatTab(): Promise<{ readonly tabId: number; readonly url: string } | InsertOutcome> {
   const window = await chrome.windows.getCurrent();
   const [tab] = await chrome.tabs.query({ active: true, windowId: window.id });
   if (tab?.id === undefined || !tab.url?.startsWith("https://claude.ai/")) return { status: "no-claude-tab" };
   if (!isChatUrl(tab.url)) return { status: "not-a-chat" };
-  return { tabId: tab.id };
+  return { tabId: tab.id, url: tab.url };
 }
 
 /**
- * Inserts into the active Claude chat, or, with a consent, into exactly the tab the person agreed to
- * and only while its composer still holds the text they agreed to replace.
+ * Inserts into the active Claude chat, or, with a consent, into exactly the tab and URL the person
+ * agreed to and only while its composer still holds the text they agreed to replace.
  */
 export async function insertIntoClaude(text: string, consent: Consent | null): Promise<InsertOutcome> {
   let tabId: number;
+  let url: string;
   if (consent) {
     const tab = await chrome.tabs.get(consent.tabId).catch(() => undefined);
-    if (!tab || !isChatUrl(tab.url)) return { status: "no-claude-tab" };
+    if (!tab || !isChatUrl(tab.url) || tab.url !== consent.url) return { status: "no-claude-tab" };
     tabId = consent.tabId;
+    url = tab.url;
   } else {
     const target = await activeChatTab();
     if ("status" in target) return target;
     tabId = target.tabId;
+    url = target.url;
   }
   const [injection] = await chrome.scripting.executeScript({
     target: { tabId },
@@ -79,7 +83,7 @@ export async function insertIntoClaude(text: string, consent: Consent | null): P
     args: [text, consent?.fingerprint ?? null],
   });
   const result: InsertResult = injection?.result ?? { status: "no-composer" };
-  return result.status === "needs-consent" ? { status: "needs-consent", consent: { tabId, fingerprint: result.fingerprint } } : result;
+  return result.status === "needs-consent" ? { status: "needs-consent", consent: { tabId, url, fingerprint: result.fingerprint } } : result;
 }
 
 /** What the panel tells the person after an insert attempt; every failure ends with the prompt copied. */

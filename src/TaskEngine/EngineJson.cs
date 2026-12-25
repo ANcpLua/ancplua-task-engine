@@ -57,3 +57,7 @@ public static class EngineInfo
 
 /// <summary>A failure the CLI reports as a message, without a stack trace.</summary>
 public class EngineException(string message, Exception? inner = null) : Exception(message, inner);
+
+/// <summary>String-only enum converter that rejects numeric enum values.</summary>
+internal sealed class StrictStringEnumConverter<TEnum>() : JsonStringEnumConverter<TEnum>(allowIntegerValues: false)
+    where TEnum : struct, Enum;

@@ -18,7 +18,7 @@ internal static partial class Markdown
     /// <summary>An inline code span that holds any text, including backticks.</summary>
     public static string InlineCode(string text)
     {
-        var singleLine = text.Replace('\n', ' ');
+        var singleLine = text.Replace("\r\n", " ", StringComparison.Ordinal).Replace('\r', ' ').Replace('\n', ' ');
         var ticks = new string('`', LongestRun(singleLine) + 1);
         var pad = singleLine.StartsWith('`') || singleLine.EndsWith('`') ? " " : "";
         return $"{ticks}{pad}{singleLine}{pad}{ticks}";

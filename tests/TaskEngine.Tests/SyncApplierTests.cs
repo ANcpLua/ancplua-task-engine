@@ -175,4 +175,17 @@ public sealed class SyncApplierTests
 
         Assert.AreSequenceEqual(new[] { "op-1", "op-2", "op-3" }, journal.PendingCreates().Select(e => e.OpId).ToList());
     }
+
+    [TestMethod]
+    public void An_ambiguous_or_prepared_reopen_clears_ResolvedByEngine_while_a_failed_reopen_keeps_it()
+    {
+        journal.Append("op-res", "task-1", OperationKind.Resolve, OperationState.Confirmed, 7);
+        journal.Append("op-fail", "task-1", OperationKind.Reopen, OperationState.Prepared, 7);
+        journal.Append("op-fail", "task-1", OperationKind.Reopen, OperationState.Failed, 7, "HTTP 422");
+        Assert.Contains(7L, journal.View().ResolvedByEngine);
+
+        journal.Append("op-amb", "task-1", OperationKind.Reopen, OperationState.Prepared, 7);
+        journal.Append("op-amb", "task-1", OperationKind.Reopen, OperationState.Ambiguous, 7, "timeout");
+        Assert.DoesNotContain(7L, journal.View().ResolvedByEngine);
+    }
 }

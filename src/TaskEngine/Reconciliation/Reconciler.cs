@@ -48,7 +48,10 @@ public static class Reconciler
         var desired = scan.Tasks.Select(t => t.TaskId).ToHashSet(StringComparer.Ordinal);
         foreach (var (taskId, linked) in index.OrderBy(p => p.Value[0].Issue.Number))
         {
-            if (!desired.Contains(taskId)) operations.AddRange(PlanAbsent(scan, tool, options, taskId, linked));
+            if (!desired.Contains(taskId))
+            {
+                operations.AddRange(PlanAbsent(scan, tool, options, taskId, linked, pending.GetValueOrDefault(taskId) ?? []));
+            }
         }
         return new Plan(scan.Run.RunKey, scan.Run.Complete, operations);
     }
@@ -180,14 +183,26 @@ public static class Reconciler
             : new NoChange(task.TaskId, key, $"#{issue.Number} is current.", issue.Number);
     }
 
-    private static IEnumerable<PlanOperation> PlanAbsent(ScanResult scan, string tool, PlanOptions options, string taskId, IReadOnlyList<Linked> linked)
+    private static IEnumerable<PlanOperation> PlanAbsent(
+        ScanResult scan, string tool, PlanOptions options, string taskId, IReadOnlyList<Linked> linked,
+        IReadOnlyList<JournalEntry> waiting)
     {
         // Only this scanner's issues are this scan's business; an issue whose markers are unclear is
-        // reported only when it carries this scanner's marker.
+        // reported only when this task already carries this scanner's marker.
         var ours = linked.Where(l => l.Link == Link.Managed && l.Marker!.Tool == tool).ToList();
         if (ours.Count == 0) yield break;
         var first = ours[0].Issue;
         var key = $"#{first.Number} {first.Title}";
+        var unclear = linked.Where(l => l.Link != Link.Managed).ToList();
+        if (unclear.Count > 0)
+        {
+            var why = unclear[0].Link == Link.SeveralMarkers
+                ? "holds the markers of several tasks"
+                : "names this task but its marker line is gone";
+            yield return new Conflict(taskId, key, $"#{unclear[0].Issue.Number} {why}; nothing is written or resolved until a person fixes it.",
+                linked.Select(l => l.Issue.Number).Distinct().Order().ToList());
+            yield break;
+        }
         if (ours.Count > 1)
         {
             yield return new Conflict(taskId, key, "Several issues carry this task's marker.", ours.Select(l => l.Issue.Number).ToList());
@@ -195,6 +210,11 @@ public static class Reconciler
         }
 
         var (issue, _, marker) = ours[0];
+        foreach (var entry in waiting)
+        {
+            yield return new AdoptIssue(taskId, key, $"Pending create {entry.OpId} reached GitHub as #{issue.Number}.",
+                entry.OpId, issue.Number);
+        }
         if (!issue.IsOpen || IsDismissed(issue)) yield break;
         if (!scan.Run.Complete)
         {

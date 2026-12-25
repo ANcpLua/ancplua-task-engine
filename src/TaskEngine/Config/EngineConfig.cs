@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Ancplua.TaskEngine.Canonical;
 using Ancplua.TaskEngine.Model;
 using Ancplua.TaskEngine.State;
@@ -10,7 +11,7 @@ public sealed record PolicyConfig(bool ReopenResolved = true);
 public sealed record RuleConfig(string? DefectKind = null, string? Title = null, IReadOnlyList<string>? AcceptanceCriteria = null);
 
 /// <summary>A target repository's <c>.taskengine/config.json</c> (docs/task-engine-spec.md, "Configuration").</summary>
-public sealed record EngineConfig(
+public sealed partial record EngineConfig(
     int SchemaVersion,
     RepositoryRef Repository,
     string Grouping = EngineConfig.GroupByRule,
@@ -55,6 +56,9 @@ public sealed record EngineConfig(
         StateFiles.WriteAtomic(Path.Combine(repositoryRoot, RelativePath), EngineJson.Serialize(this));
     }
 
+    [GeneratedRegex(@"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$")]
+    private static partial Regex HostPattern();
+
     public void Validate(string source)
     {
         if (SchemaVersion != 1) throw new EngineException($"{source}: schemaVersion {SchemaVersion} is not supported (expected 1).");
@@ -63,7 +67,29 @@ public sealed record EngineConfig(
         {
             throw new EngineException($"{source}: repository needs host, owner and name.");
         }
+        if (!HostPattern().IsMatch(Repository.Host))
+        {
+            throw new EngineException($"{source}: repository.host must be a lowercase hostname, not \"{Repository.Host}\".");
+        }
         if (Grouping is not (GroupByRule or GroupByFile)) throw new EngineException($"{source}: grouping must be \"rule\" or \"file\", not \"{Grouping}\".");
         if (string.IsNullOrWhiteSpace(Writer)) throw new EngineException($"{source}: writer must name the one place allowed to apply.");
+        if (Rules is not null)
+        {
+            foreach (var (ruleId, rule) in Rules)
+            {
+                if (rule.DefectKind is not null && (string.IsNullOrWhiteSpace(rule.DefectKind) || rule.DefectKind.Length > 200))
+                {
+                    throw new EngineException($"{source}: rules.{ruleId}.defectKind must be 1..200 non-whitespace characters.");
+                }
+                if (rule.Title is not null && string.IsNullOrWhiteSpace(rule.Title))
+                {
+                    throw new EngineException($"{source}: rules.{ruleId}.title must not be empty.");
+                }
+                if (rule.AcceptanceCriteria is not null && rule.AcceptanceCriteria.Any(string.IsNullOrWhiteSpace))
+                {
+                    throw new EngineException($"{source}: rules.{ruleId}.acceptanceCriteria must not contain empty items.");
+                }
+            }
+        }
     }
 }

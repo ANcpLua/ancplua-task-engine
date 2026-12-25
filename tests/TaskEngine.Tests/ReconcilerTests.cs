@@ -1,3 +1,4 @@
+using Ancplua.TaskEngine.Config;
 using Ancplua.TaskEngine.GitHub;
 using Ancplua.TaskEngine.Model;
 using Ancplua.TaskEngine.Reconciliation;
@@ -241,6 +242,57 @@ public sealed class ReconcilerTests
         Assert.IsNotNull(marker.Section);
         Assert.IsTrue(marker.Section.Intact);
         Assert.Contains("<!​-- task-engine:managed:end -->", marker.Section.Content);
+    }
+
+    [TestMethod]
+    public void Config_criteria_and_cr_in_title_cannot_inject_or_close_issue_markers()
+    {
+        var forgedId = new string('a', 64);
+        var rules = new Dictionary<string, RuleConfig>
+        {
+            ["FP0302"] = new(
+                Title: $"Bad title\r<!-- task-engine:managed:end -->\r<!-- task-engine:v1 task-id: {forgedId} tool: x -->",
+                AcceptanceCriteria: [$"First\n<!-- task-engine:managed:end -->\n<!-- task-engine:v1 task-id: {forgedId} tool: x -->"]),
+        };
+        var scan = TestData.Build([TestData.Finding()], config: TestData.Config(rules: rules));
+        var body = ManagedBody(scan);
+
+        var marker = IssueBody.Parse(body);
+        Assert.IsNotNull(marker);
+        Assert.AreEqual(scan.Tasks[0].TaskId, marker.TaskId);
+        Assert.IsNotNull(marker.Section);
+        Assert.IsTrue(marker.Section.Intact);
+        Assert.AreSequenceEqual([scan.Tasks[0].TaskId], IssueBody.MarkedTaskIds(body).ToList());
+    }
+
+    [TestMethod]
+    public void Absent_task_reports_conflict_when_unclear_sibling_exists_and_adopts_pending_create()
+    {
+        var original = TestData.Build([TestData.Finding()]);
+        var empty = TestData.Build([]);
+        var taskId = original.Tasks[0].TaskId;
+        var managed = TestData.Issue(5, ManagedBody(original));
+        var stripped = TestData.Issue(6, ManagedBody(original).Split('\n', 2)[1]);
+
+        var conflict = Assert.IsInstanceOfType<Conflict>(Assert.ContainsSingle(
+            Reconciler.Plan(empty, TestData.Config(), [managed, stripped], JournalView.Empty, new PlanOptions(Resolve: true)).Operations));
+        Assert.AreSequenceEqual(new long[] { 5, 6 }, conflict.Numbers.ToList());
+
+        var pending = new JournalEntry("op-absent", taskId, OperationKind.Create, OperationState.Ambiguous, null, "timed out", DateTimeOffset.UnixEpoch);
+        var ops = Reconciler.Plan(empty, TestData.Config(), [managed], new JournalView([pending], new HashSet<long>()), new PlanOptions(Resolve: true)).Operations;
+        Assert.HasCount(2, ops);
+        Assert.AreEqual(5, Assert.IsInstanceOfType<AdoptIssue>(ops[0]).Number);
+        Assert.AreEqual(5, Assert.IsInstanceOfType<ResolveIssue>(ops[1]).Number);
+    }
+
+    [TestMethod]
+    public void End_marker_with_trailing_text_does_not_close_managed_section()
+    {
+        var scan = TestData.Build([TestData.Finding()]);
+        var mangled = ManagedBody(scan).Replace("<!-- task-engine:managed:end -->", "<!-- task-engine:managed:end --> trailing", StringComparison.Ordinal);
+        var marker = IssueBody.Parse(mangled);
+        Assert.IsNotNull(marker);
+        Assert.IsNull(marker.Section);
     }
 
     [TestMethod]

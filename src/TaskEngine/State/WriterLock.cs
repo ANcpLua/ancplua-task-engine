@@ -14,17 +14,39 @@ public sealed class WriterLock : IDisposable
     public static WriterLock Acquire(string path, TimeProvider time)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        FileStream stream;
         try
         {
-            using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-            using var writer = new StreamWriter(stream);
-            writer.Write($"pid {Environment.ProcessId} host {Environment.MachineName} since {time.GetUtcNow():O}\n");
+            stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         }
         catch (IOException) when (File.Exists(path))
         {
-            var holder = File.ReadAllText(path).Trim();
+            string holder;
+            try
+            {
+                holder = File.ReadAllText(path).Trim();
+            }
+            catch (IOException)
+            {
+                holder = "";
+            }
+            var detail = holder.Length > 0 ? $" ({holder})" : "";
             throw new EngineException(
-                $"Another writer holds {path} ({holder}). Wait for it to finish. If that process is gone, remove the file by hand.");
+                $"Another writer holds {path}{detail}. Wait for it to finish. If that process is gone, remove the file by hand.");
+        }
+
+        try
+        {
+            using (stream)
+            using (var writer = new StreamWriter(stream))
+            {
+                writer.Write($"pid {Environment.ProcessId} host {Environment.MachineName} since {time.GetUtcNow():O}\n");
+            }
+        }
+        catch
+        {
+            if (File.Exists(path)) File.Delete(path);
+            throw;
         }
         return new WriterLock(path);
     }

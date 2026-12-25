@@ -47,6 +47,7 @@ const ui = {
 let state: PanelState = await loadState();
 let selected: string | null = null;
 let consent: Consent | null = null;
+let commitQueue: Promise<void> = Promise.resolve();
 
 function say(message: string, isError = false): void {
   ui.status.textContent = message;
@@ -54,13 +55,18 @@ function say(message: string, isError = false): void {
 }
 
 /**
- * Applies a change to the stored state as it is now, not to this panel's copy: a panel in another
- * window may have imported or edited since. The other panels hear about it through storage.onChanged.
+ * Applies a change to the stored state as it is now, serialized per panel so rapid edits never
+ * overtake each other (another window still reads/writes via chrome.storage.local and notifies
+ * this panel through storage.onChanged).
  */
-async function commit(change: (current: PanelState) => PanelState): Promise<void> {
-  state = change(await loadState());
-  await saveState(state);
-  render();
+function commit(change: (current: PanelState) => PanelState): Promise<void> {
+  const next = commitQueue.then(async () => {
+    state = change(await loadState());
+    await saveState(state);
+    render();
+  });
+  commitQueue = next.catch(() => undefined);
+  return next;
 }
 
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
@@ -128,6 +134,7 @@ function render(): void {
   ui.listView.hidden = task !== undefined;
   ui.detailView.hidden = task === undefined;
   ui.consent.hidden = true;
+  consent = null;
   if (task) renderDetail(task);
   else renderList();
 }
@@ -147,11 +154,13 @@ async function importFiles(files: FileList): Promise<void> {
     else problems.push(`${file.name}: ${parsed.error}`);
   }
   let report = { added: 0, unchanged: 0, updatesPending: 0 };
-  await commit(current => {
-    const result = importEnvelopes(current, envelopes, new Date());
-    report = result.report;
-    return result.state;
-  });
+  if (envelopes.length > 0) {
+    await commit(current => {
+      const result = importEnvelopes(current, envelopes, new Date());
+      report = result.report;
+      return result.state;
+    });
+  }
   const parts = [`${report.added} added`, `${report.unchanged} already imported`];
   if (report.updatesPending > 0) parts.push(`${report.updatesPending} with newer evidence to review`);
   say(problems.length > 0 ? `${parts.join(", ")}. Not imported: ${problems.join(" ")}` : `${parts.join(", ")}.`, problems.length > 0);
@@ -171,7 +180,13 @@ async function copyPrompt(prefix = ""): Promise<boolean> {
 async function insert(agreed: Consent | null): Promise<void> {
   ui.consent.hidden = true;
   consent = null;
-  const outcome = await insertIntoClaude(promptFor(current()), agreed);
+  let outcome;
+  try {
+    outcome = await insertIntoClaude(promptFor(current()), agreed);
+  } catch {
+    await copyPrompt("Could not reach the Claude tab. The prompt was copied instead; paste it into a chat.");
+    return;
+  }
   if (outcome.status === "inserted") {
     say(describe(outcome));
   } else if (outcome.status === "needs-consent") {

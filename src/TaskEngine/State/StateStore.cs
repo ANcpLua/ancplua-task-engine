@@ -61,9 +61,10 @@ public sealed class StateStore(string directory, string writerDirectory)
         if (overrideDirectory is not null) return new StateStore(overrideDirectory, overrideDirectory);
         var scans = Path.Combine(repositoryRoot, DefaultRelativePath);
         if (repository is null) return new StateStore(scans, scans);
+        var home = variable("HOME") is { Length: > 0 } h ? h : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var stateHome = variable("XDG_STATE_HOME") is { Length: > 0 } xdg
             ? xdg
-            : Path.Combine(variable("HOME") ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "state");
+            : Path.Combine(home, ".local", "state");
         return new StateStore(scans, Path.Combine(stateHome, "ancplua-task-engine", repository.Host, repository.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)));
     }
 

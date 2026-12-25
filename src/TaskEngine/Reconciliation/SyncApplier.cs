@@ -112,7 +112,8 @@ public sealed class SyncApplier(IIssueStore store, Journal journal)
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            // An update writes the same body again when retried, so the next sync simply plans it again.
+            // Updates and resolves are planned again from current issue state; an ambiguous reopen clears
+            // ResolvedByEngine in JournalView so a later manual close is never overwritten.
             journal.Append(opId, operation.TaskId, kind, OperationState.Ambiguous, number, e.Message);
             return new ApplyResult(operation, ApplyOutcome.Ambiguous, $"Unknown outcome ({e.Message}); the next sync plans it again.", number);
         }

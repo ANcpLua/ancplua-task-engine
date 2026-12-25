@@ -39,13 +39,15 @@ export function insertIntoComposer(text: string, replaceFingerprint: string | nu
     return element.isContentEditable && element.getAttribute("aria-readonly") !== "true" && element.getAttribute("aria-disabled") !== "true";
   };
 
-  // The outermost editable elements only: an editor's own nested contenteditable parts are not composers.
-  const all = Array.from(document.querySelectorAll<HTMLElement>("textarea, [contenteditable]:not([contenteditable='false'])"));
-  const candidates = all.filter(element =>
+  // The outermost usable editable elements only: an editor's own nested contenteditable parts are not
+  // composers, and hidden/disabled/aria-hidden ancestors must not hide a usable inner composer.
+  const all = Array.from(document.querySelectorAll<HTMLElement>("textarea, [contenteditable]"));
+  const usable = all.filter(element =>
     visible(element)
     && editable(element)
-    && !element.closest("[aria-hidden='true'], [inert]")
-    && !all.some(other => other !== element && other.contains(element)));
+    && !element.closest("[aria-hidden='true'], [inert]"));
+  const candidates = usable.filter(element =>
+    !usable.some(other => other !== element && other.contains(element)));
 
   if (candidates.length === 0) return { status: "no-composer" };
   if (candidates.length > 1) return { status: "ambiguous", count: candidates.length };

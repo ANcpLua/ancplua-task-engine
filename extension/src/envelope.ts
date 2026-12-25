@@ -160,7 +160,7 @@ export function validateEnvelope(value: unknown, path = "envelope"): TaskEnvelop
     run: {
       runKey: text(run.runKey, `${path}.run.runKey`, HASH),
       complete: run.complete,
-      tool: { name: text(tool.name, `${path}.run.tool.name`, undefined, true), version: text(tool.version, `${path}.run.tool.version`, undefined, true) },
+      tool: { name: text(tool.name, `${path}.run.tool.name`), version: text(tool.version, `${path}.run.tool.version`) },
       inputs: list(run.inputs, `${path}.run.inputs`, (input, at) => {
         const i = object(input, at, ["name", "sha256"]);
         return { name: text(i.name, `${at}.name`), sha256: text(i.sha256, `${at}.sha256`, HASH) };

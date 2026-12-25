@@ -80,17 +80,29 @@ public static class IssueJson
     {
         if (item.ValueKind != JsonValueKind.Object) throw new EngineException($"{source}: an issue entry is not an object.");
         if (item.TryGetProperty("pull_request", out _)) return null;
+        if (!item.TryGetProperty("number", out var numberElement) || numberElement.ValueKind != JsonValueKind.Number || !numberElement.TryGetInt64(out var number))
+        {
+            throw new EngineException($"{source}: an issue entry is missing a numeric 'number'.");
+        }
+        if (!item.TryGetProperty("state", out var stateElement) || stateElement.ValueKind != JsonValueKind.String)
+        {
+            throw new EngineException($"{source}: issue #{number} is missing a string 'state'.");
+        }
         var labels = item.TryGetProperty("labels", out var labelArray) && labelArray.ValueKind == JsonValueKind.Array
             ? labelArray.EnumerateArray()
-                .Select(l => l.ValueKind == JsonValueKind.String ? l.GetString() : l.TryGetProperty("name", out var n) ? n.GetString() : null)
+                .Select(l => l.ValueKind == JsonValueKind.String
+                    ? l.GetString()
+                    : l.ValueKind == JsonValueKind.Object && l.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String
+                        ? n.GetString()
+                        : null)
                 .OfType<string>()
                 .ToList()
             : [];
         return new RemoteIssue(
-            item.GetProperty("number").GetInt64(),
-            item.GetProperty("state").GetString() ?? "open",
+            number,
+            stateElement.GetString() ?? "open",
             item.TryGetProperty("state_reason", out var reason) && reason.ValueKind == JsonValueKind.String ? reason.GetString() : null,
-            item.TryGetProperty("title", out var title) ? title.GetString() ?? "" : "",
+            item.TryGetProperty("title", out var title) && title.ValueKind == JsonValueKind.String ? title.GetString() ?? "" : "",
             item.TryGetProperty("body", out var body) && body.ValueKind == JsonValueKind.String ? body.GetString() : null,
             labels);
     }

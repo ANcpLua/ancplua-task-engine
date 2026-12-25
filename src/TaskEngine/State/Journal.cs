@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 
 namespace Ancplua.TaskEngine.State;
 
-[JsonConverter(typeof(JsonStringEnumConverter<OperationKind>))]
+[JsonConverter(typeof(StrictStringEnumConverter<OperationKind>))]
 public enum OperationKind
 {
     [JsonStringEnumMemberName("create")] Create,
@@ -13,7 +13,7 @@ public enum OperationKind
     [JsonStringEnumMemberName("resolve")] Resolve,
 }
 
-[JsonConverter(typeof(JsonStringEnumConverter<OperationState>))]
+[JsonConverter(typeof(StrictStringEnumConverter<OperationState>))]
 public enum OperationState
 {
     /// <summary>Recorded before the request is sent. Without a later entry, the outcome is unknown.</summary>
@@ -108,13 +108,28 @@ public sealed record JournalView(IReadOnlyList<JournalEntry> PendingCreates, IRe
 
     public static JournalView From(IReadOnlyList<JournalEntry> entries)
     {
-        var latest = entries.GroupBy(e => e.OpId, StringComparer.Ordinal).Select(g => g.Last()).ToList();
+        var latest = entries
+            .Select((entry, index) => (Entry: entry, Index: index))
+            .GroupBy(x => x.Entry.OpId, StringComparer.Ordinal)
+            .Select(g => g.Last())
+            .OrderBy(x => x.Index)
+            .Select(x => x.Entry)
+            .ToList();
         var pending = latest.Where(e => e.Kind == OperationKind.Create && e.State is OperationState.Prepared or OperationState.Ambiguous).ToList();
         var resolved = new HashSet<long>();
-        foreach (var entry in entries.Where(e => e.State == OperationState.Confirmed && e.IssueNumber is not null))
+        foreach (var entry in latest.Where(e => e.IssueNumber is not null))
         {
-            if (entry.Kind == OperationKind.Resolve) resolved.Add(entry.IssueNumber!.Value);
-            else if (entry.Kind == OperationKind.Reopen) resolved.Remove(entry.IssueNumber!.Value);
+            if (entry.Kind == OperationKind.Resolve && entry.State == OperationState.Confirmed)
+            {
+                resolved.Add(entry.IssueNumber!.Value);
+            }
+            else if (entry.Kind == OperationKind.Reopen
+                && entry.State is OperationState.Prepared or OperationState.Ambiguous or OperationState.Confirmed)
+            {
+                // Fail-safe: an ambiguous or prepared reopen may have succeeded remotely, so if a person
+                // later closes the issue, the engine must not treat it as still engine-resolved.
+                resolved.Remove(entry.IssueNumber!.Value);
+            }
         }
         return new JournalView(pending, resolved);
     }

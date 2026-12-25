@@ -196,4 +196,85 @@ public sealed class ImportTests
         Assert.AreEqual("fixture.scan.json", input.Name);
         Assert.MatchesRegex("^[0-9a-f]{64}$", input.Sha256);
     }
+
+    [TestMethod]
+    public void Relative_path_traversal_and_drive_prefixes_are_rejected_while_dot_segments_collapse()
+    {
+        Assert.AreEqual("src/A.cs", ScanInputs.NormalizePath("src/./sub/../A.cs"));
+        foreach (var bad in new[] { "../etc/passwd", "src/../../etc/passwd", "C:foo.cs", "." })
+        {
+            var json = $$"""
+                {
+                  "schemaVersion": 1,
+                  "kind": "ancplua.scan-report",
+                  "tool": { "name": "t", "version": "1.0" },
+                  "commit": "{{TestData.Commit}}",
+                  "complete": true,
+                  "findings": [{ "ruleId": "R1", "severity": "warning", "message": "m", "location": { "path": "{{bad}}", "startLine": 1 } }]
+                }
+                """;
+            Assert.Throws<EngineException>(() => ScanInputs.ReadScanReport(Write($"bad-{bad.GetHashCode()}.json", json)));
+        }
+    }
+
+    [TestMethod]
+    public void Sarif_skips_non_fail_kind_and_marks_config_errors_incomplete_and_rejects_mixed_commits()
+    {
+        const string sarif = """
+            {
+              "version": "2.1.0",
+              "runs": [{
+                "tool": { "driver": { "name": "tool", "version": "1.0" } },
+                "invocations": [{ "executionSuccessful": true, "toolConfigurationNotifications": [{ "level": "error" }] }],
+                "results": [
+                  { "ruleId": "R1", "kind": "pass", "message": { "text": "ok" }, "locations": [{ "physicalLocation": { "artifactLocation": { "uri": "src/A.cs" }, "region": { "startLine": 1 } } }] },
+                  { "ruleId": "R1", "kind": "informational", "message": { "text": "info" }, "locations": [{ "physicalLocation": { "artifactLocation": { "uri": "src/A.cs" }, "region": { "startLine": 2 } } }] },
+                  { "ruleId": "R1", "kind": "fail", "message": { "text": "real" }, "locations": [{ "physicalLocation": { "artifactLocation": { "uri": "src/A.cs" }, "region": { "startLine": 3 } } }] }
+                ]
+              }]
+            }
+            """;
+        var loaded = ScanInputs.ReadSarif(Write("kind-and-config.sarif", sarif), commitOverride: TestData.Commit);
+        Assert.IsFalse(loaded.Report.Complete);
+        Assert.AreEqual("real", Assert.ContainsSingle(loaded.Report.Findings).Message);
+
+        var mixed = $$"""
+            {
+              "version": "2.1.0",
+              "runs": [
+                { "tool": { "driver": { "name": "tool", "version": "1.0" } }, "versionControlProvenance": [{ "revisionId": "{{TestData.Commit}}" }], "results": [] },
+                { "tool": { "driver": { "name": "tool", "version": "1.0" } }, "versionControlProvenance": [{ "revisionId": "{{TestData.OtherCommit}}" }], "results": [] }
+              ]
+            }
+            """;
+        Assert.Throws<EngineException>(() => ScanInputs.ReadSarif(Write("mixed.sarif", mixed), commitOverride: null));
+    }
+
+    [TestMethod]
+    public void Numeric_severity_and_empty_tool_name_are_rejected()
+    {
+        var numericSeverity = $$"""
+            {
+              "schemaVersion": 1,
+              "kind": "ancplua.scan-report",
+              "tool": { "name": "t", "version": "1.0" },
+              "commit": "{{TestData.Commit}}",
+              "complete": true,
+              "findings": [{ "ruleId": "R1", "severity": 0, "message": "m", "location": { "path": "src/A.cs", "startLine": 1 } }]
+            }
+            """;
+        Assert.Throws<EngineException>(() => ScanInputs.ReadScanReport(Write("num-sev.json", numericSeverity)));
+
+        var emptyTool = $$"""
+            {
+              "schemaVersion": 1,
+              "kind": "ancplua.scan-report",
+              "tool": { "name": "", "version": "1.0" },
+              "commit": "{{TestData.Commit}}",
+              "complete": true,
+              "findings": []
+            }
+            """;
+        Assert.Throws<EngineException>(() => ScanInputs.ReadScanReport(Write("empty-tool.json", emptyTool)));
+    }
 }

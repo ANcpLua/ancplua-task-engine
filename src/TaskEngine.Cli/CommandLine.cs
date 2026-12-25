@@ -71,6 +71,11 @@ public static class CommandLine
                 return argv.Count == 0 ? Usage : Success;
             }
             var args = Args.Parse(argv, FlagNames);
+            if (args.Flag("help"))
+            {
+                await env.Out.WriteLineAsync(HelpText, cancellationToken);
+                return Success;
+            }
             var repo = Path.GetFullPath(args.Option("repo") ?? env.CurrentDirectory, env.CurrentDirectory);
             var stateOption = args.Option("state");
             var context = new Context(args, env, repo, stateOption is null ? null : Path.GetFullPath(stateOption, env.CurrentDirectory));
@@ -97,6 +102,11 @@ public static class CommandLine
         catch (EngineException e)
         {
             await env.Error.WriteLineAsync($"task-engine: {e.Message}", CancellationToken.None);
+            return Failure;
+        }
+        catch (OperationCanceledException)
+        {
+            await env.Error.WriteLineAsync("task-engine: cancelled.", CancellationToken.None);
             return Failure;
         }
     }
@@ -290,7 +300,9 @@ public static class CommandLine
             }
             else
             {
-                var number = long.TryParse(adopt, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : throw new UsageException("--adopt must be an issue number.");
+                var number = long.TryParse(adopt, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n > 0
+                    ? n
+                    : throw new UsageException("--adopt must be a positive issue number.");
                 journal.Append(opId, entry.TaskId, OperationKind.Create, OperationState.Confirmed, number, "adopted by a person");
                 c.Out.WriteLine($"Recorded #{number} for {opId}.");
             }
@@ -323,7 +335,22 @@ public static class CommandLine
         c.Args.RejectUnused();
         var scan = c.State.LoadLatestScan();
         var task = TaskSelector.Select(scan, SingleSelector(c.Args));
-        var worktreeRoot = root is not null ? c.FullPath(root) : Path.Combine(Path.GetDirectoryName(c.Repo)!, Path.GetFileName(c.Repo) + ".tasks");
+        var repo = Path.TrimEndingDirectorySeparator(c.Repo);
+        string worktreeRoot;
+        if (root is not null)
+        {
+            worktreeRoot = c.FullPath(root);
+        }
+        else
+        {
+            var parent = Path.GetDirectoryName(repo);
+            var repoName = Path.GetFileName(repo);
+            if (string.IsNullOrEmpty(parent) || string.IsNullOrEmpty(repoName))
+            {
+                throw new EngineException($"Cannot derive a default worktree root beside {c.Repo}; pass --worktree-root DIR.");
+            }
+            worktreeRoot = Path.Combine(parent, repoName + ".tasks");
+        }
         var job = ClaudeCodeJob.Prepare(c.Repo, c.State, scan, task, worktreeRoot, again, c.Env.Time);
         c.Out.WriteLine($"Job {job.JobId[..12]}: worktree {job.Worktree} at {job.Commit[..12]}, prompt {job.PromptFile}.");
         if (!launch)

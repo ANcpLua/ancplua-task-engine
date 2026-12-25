@@ -65,7 +65,9 @@ public static class TaskBuilder
             .ThenBy(f => f.Location.EndColumn ?? 0)
             .ThenBy(f => f.Severity)
             .ThenBy(f => f.Message, StringComparer.Ordinal)
+            .ThenBy(f => f.Anchor is null ? 0 : 1)
             .ThenBy(f => f.Anchor ?? "", StringComparer.Ordinal)
+            .ThenBy(f => f.Fingerprint is null ? 0 : 1)
             .ThenBy(f => f.Fingerprint ?? "", StringComparer.Ordinal)
             .ToList();
 
@@ -113,7 +115,9 @@ public static class TaskBuilder
             return defectKind == ruleId ? $"{ruleId}: {findings.Count} findings" : $"{ruleId}: {findings.Count} findings ({defectKind})";
         }
         var firstLine = findings[0].Message.Split('\n')[0].Trim();
-        return $"{ruleId}: {(firstLine.Length > 100 ? firstLine[..99] + "…" : firstLine)}";
+        if (firstLine.Length <= 100) return $"{ruleId}: {firstLine}";
+        var cut = char.IsHighSurrogate(firstLine[98]) ? 98 : 99;
+        return $"{ruleId}: {firstLine[..cut]}…";
     }
 
     public static string SeverityName(Severity severity) => severity switch

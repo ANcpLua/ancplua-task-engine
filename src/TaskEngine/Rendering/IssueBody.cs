@@ -25,6 +25,9 @@ public static partial class IssueBody
     [GeneratedRegex(@"^<!-- task-engine:managed:begin evidence: (?<evidence>[0-9a-f]{64}) content: (?<content>[0-9a-f]{64}) -->$", RegexOptions.Multiline)]
     private static partial Regex BeginMarker();
 
+    [GeneratedRegex(@"^<!-- task-engine:managed:end -->$", RegexOptions.Multiline)]
+    private static partial Regex EndMarkerLine();
+
     /// <summary>The "Task id" row of a rendered section or prompt; it names the task even when a person removed the marker line.</summary>
     [GeneratedRegex(@"^\| Task id \| `(?<id>[0-9a-f]{64})` \|$", RegexOptions.Multiline)]
     private static partial Regex TaskIdRow();
@@ -48,10 +51,10 @@ public static partial class IssueBody
         var begin = BeginMarker().Match(text, id.Index + id.Length);
         if (!begin.Success) return new IssueMarker(id.Groups["id"].Value, id.Groups["tool"].Value, null);
         var contentStart = begin.Index + begin.Length + 1;
-        var end = text.IndexOf("\n" + EndMarker, begin.Index + begin.Length, StringComparison.Ordinal);
-        if (end < 0 || contentStart > end + 1) return new IssueMarker(id.Groups["id"].Value, id.Groups["tool"].Value, null);
+        var endMatch = EndMarkerLine().Match(text, begin.Index + begin.Length);
+        if (!endMatch.Success || contentStart > endMatch.Index) return new IssueMarker(id.Groups["id"].Value, id.Groups["tool"].Value, null);
 
-        var content = text[contentStart..(end + 1)];
+        var content = text[contentStart..endMatch.Index];
         var recorded = begin.Groups["content"].Value;
         return new IssueMarker(
             id.Groups["id"].Value,
@@ -79,9 +82,9 @@ public static partial class IssueBody
         if (!id.Success) return null;
         var begin = BeginMarker().Match(text, id.Index + id.Length);
         if (!begin.Success) return null;
-        var end = text.IndexOf("\n" + EndMarker, begin.Index + begin.Length, StringComparison.Ordinal);
-        if (end < 0) return null;
-        var afterEnd = end + 1 + EndMarker.Length;
+        var endMatch = EndMarkerLine().Match(text, begin.Index + begin.Length);
+        if (!endMatch.Success || begin.Index + begin.Length + 1 > endMatch.Index) return null;
+        var afterEnd = endMatch.Index + endMatch.Length;
         return text[..begin.Index] + Section(evidence, section) + text[afterEnd..];
     }
 
