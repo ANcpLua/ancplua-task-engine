@@ -373,4 +373,68 @@ public sealed class RegressionTests
         Assert.IsFalse(missingLabels.Labels.IsSome);
         Assert.IsFalse(nullLabels.Labels.IsSome);
     }
+
+    [TestMethod]
+    public void Invalid_option_fields_preserve_outer_json_path()
+    {
+        var badStartColumnPath = Path.Combine(tempDirectory, "bad-start-column.json");
+        File.WriteAllText(badStartColumnPath, $$"""
+            {
+              "schemaVersion": 1,
+              "kind": "ancplua.scan-report",
+              "tool": { "name": "t", "version": "1.0" },
+              "commit": "{{TestData.Commit}}",
+              "complete": true,
+              "findings": [{ "ruleId": "R1", "severity": "error", "message": "m", "location": { "path": "src/a.cs", "startLine": 1, "startColumn": "3" } }]
+            }
+            """);
+        var startColumnError = TestData.ExpectError(ScanInputFiles.ReadScanReport(badStartColumnPath));
+        Assert.Contains("$.findings[0].location.startColumn", startColumnError);
+
+        var badAnchorPath = Path.Combine(tempDirectory, "bad-anchor.json");
+        File.WriteAllText(badAnchorPath, $$"""
+            {
+              "schemaVersion": 1,
+              "kind": "ancplua.scan-report",
+              "tool": { "name": "t", "version": "1.0" },
+              "commit": "{{TestData.Commit}}",
+              "complete": true,
+              "findings": [{ "ruleId": "R1", "severity": "error", "message": "m", "location": { "path": "src/a.cs", "startLine": 1 }, "anchor": "\ud800" }]
+            }
+            """);
+        var anchorError = TestData.ExpectError(ScanInputFiles.ReadScanReport(badAnchorPath));
+        Assert.Contains("$.findings[0].anchor", anchorError);
+
+        var configDir = Path.Combine(tempDirectory, ".taskengine");
+        Directory.CreateDirectory(configDir);
+        File.WriteAllText(Path.Combine(configDir, "config.json"), """
+            {
+              "schemaVersion": 1,
+              "repository": { "host": "github.com", "owner": "ANcpLua", "name": "demo", "id": 42 },
+              "labels": ["a", 5]
+            }
+            """);
+        var labelsError = TestData.ExpectError(ConfigFiles.Load(tempDirectory));
+        Assert.Contains("$.labels", labelsError);
+
+        File.WriteAllText(Path.Combine(configDir, "config.json"), """
+            {
+              "schemaVersion": 1,
+              "repository": { "host": "github.com", "owner": "ANcpLua", "name": "demo", "id": 42 },
+              "policy": { "reopenResolved": "bad" }
+            }
+            """);
+        var policyError = TestData.ExpectError(ConfigFiles.Load(tempDirectory));
+        Assert.Contains("$.policy", policyError);
+
+        File.WriteAllText(Path.Combine(configDir, "config.json"), """
+            {
+              "schemaVersion": 1,
+              "repository": { "host": "github.com", "owner": "ANcpLua", "name": "demo", "id": 42 },
+              "rules": { "R1": { "title": 5 } }
+            }
+            """);
+        var rulesError = TestData.ExpectError(ConfigFiles.Load(tempDirectory));
+        Assert.Contains("$.rules", rulesError);
+    }
 }

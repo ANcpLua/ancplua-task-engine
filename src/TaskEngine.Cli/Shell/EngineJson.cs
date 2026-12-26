@@ -214,7 +214,8 @@ public static class EngineJson
                 {
                     return new None();
                 }
-                var value = JsonSerializer.Deserialize<T>(ref reader, options);
+                var converter = (JsonConverter<T>)options.GetConverter(typeof(T));
+                var value = converter.Read(ref reader, typeof(T), options);
                 return value is not null ? new Some<T>(value) : new None();
             }
 
