@@ -32,7 +32,7 @@ public static class ClaudeCodeJob
         var recordPath = Path.Combine(jobDirectory, "job.json");
         if (File.Exists(recordPath) && !again)
         {
-            return EngineJson.DeserializeJob(File.ReadAllText(recordPath), recordPath) switch
+            return EngineJson.Deserialize<JobRecord>(File.ReadAllText(recordPath), recordPath) switch
             {
                 Ok<JobRecord> existing => new Error<string>(
                     $"Job {Identity.Short(jobId)} for this task, evidence and commit exists since {existing.Value.CreatedAt:u} (worktree {existing.Value.Worktree}). Pass --again to run it once more."),
@@ -63,9 +63,9 @@ public static class ClaudeCodeJob
             var record = new JobRecord(jobId, task.TaskId, task.EvidenceHash, scan.Commit, worktree, promptFile, time.GetUtcNow());
             if (suffix.Length > 0)
             {
-                StateFiles.WriteAtomic(Path.Combine(jobDirectory, $"job{suffix}.json"), EngineJson.SerializeJob(record));
+                StateFiles.WriteAtomic(Path.Combine(jobDirectory, $"job{suffix}.json"), EngineJson.Serialize(record));
             }
-            StateFiles.WriteAtomic(recordPath, EngineJson.SerializeJob(record));
+            StateFiles.WriteAtomic(recordPath, EngineJson.Serialize(record));
             return new Ok<JobRecord>(record);
         }
         catch

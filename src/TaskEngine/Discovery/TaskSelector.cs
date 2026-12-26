@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
-using Ancplua.TaskEngine.Core.Import;
+using System.Text.RegularExpressions;
 using Ancplua.TaskEngine.Core.Model;
 using Fprog;
 
@@ -10,8 +10,11 @@ namespace Ancplua.TaskEngine.Core.Discovery;
 /// Resolves a selector to exactly one task: a full TaskId, a TaskId prefix of at least 6 hex digits,
 /// a readable key or a rule id. More than one match is an error that lists them; it never picks one.
 /// </summary>
-public static class TaskSelector
+public static partial class TaskSelector
 {
+    [GeneratedRegex("^[0-9a-f]{6,64}$", RegexOptions.CultureInvariant)]
+    private static partial Regex HexPrefix();
+
     public static Result<TaskRecord, string> Select(ScanResult scan, string selector)
     {
         var matches = Match(scan, selector);
@@ -29,7 +32,7 @@ public static class TaskSelector
     {
         var exact = scan.Tasks.Where(t => t.TaskId == selector || t.ReadableKey == selector).ToImmutableArray();
         if (!exact.IsEmpty) return exact;
-        if (ScanInputs.IsLowerHex(selector, 6, 64))
+        if (HexPrefix().IsMatch(selector))
         {
             var byPrefix = scan.Tasks.Where(t => t.TaskId.StartsWith(selector, StringComparison.Ordinal)).ToImmutableArray();
             if (!byPrefix.IsEmpty) return byPrefix;

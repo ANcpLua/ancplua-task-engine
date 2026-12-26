@@ -3,48 +3,22 @@ using Fprog;
 
 namespace Ancplua.TaskEngine.Core.State;
 
-public enum OperationKind
-{
-    Create,
-    Update,
-    Reopen,
-    Resolve,
-}
+public enum OperationKind { Create, Update, Reopen, Resolve }
 
-public enum OperationState
-{
-    /// <summary>Recorded before the request is sent. Without a later entry, the outcome is unknown.</summary>
-    Prepared,
-    Confirmed,
-    /// <summary>GitHub rejected the request; nothing changed remotely.</summary>
-    Failed,
-    /// <summary>Timeout, lost connection or server error: the request may or may not have taken effect.</summary>
-    Ambiguous,
-    /// <summary>A person decided not to retry an ambiguous create.</summary>
-    Abandoned,
-}
+public enum OperationState { Prepared, Confirmed, Failed, Ambiguous, Abandoned }
 
 /// <summary>One line of <c>journal.jsonl</c>. The newest line for an <see cref="OpId"/> is its state.</summary>
 public sealed record JournalEntry(
-    string OpId,
-    string TaskId,
-    OperationKind Kind,
-    OperationState State,
-    Option<long> IssueNumber,
-    Option<string> Detail,
-    DateTimeOffset At);
+    string OpId, string TaskId, OperationKind Kind, OperationState State,
+    Option<long> IssueNumber, Option<string> Detail, DateTimeOffset At);
 
 /// <summary>What the reconciler needs from the journal.</summary>
-/// <param name="pendingCreates">Creates with an unknown outcome; each blocks a new create for its task.</param>
-/// <param name="resolvedByEngine">Issues whose last confirmed state change by the engine closed them; only these may be reopened.</param>
-/// <param name="pendingReopens">Reopens with an unknown outcome; reconciled against live GitHub state on the next sync.</param>
 public sealed class JournalView(
     ImmutableArray<JournalEntry> pendingCreates,
     ImmutableHashSet<long> resolvedByEngine,
     ImmutableArray<JournalEntry> pendingReopens)
 {
     public static readonly JournalView Empty = new([], [], []);
-
     public ImmutableArray<JournalEntry> PendingCreates { get; } = pendingCreates;
     public ImmutableHashSet<long> ResolvedByEngine { get; } = resolvedByEngine;
     public ImmutableArray<JournalEntry> PendingReopens { get; } = pendingReopens;
@@ -52,18 +26,10 @@ public sealed class JournalView(
     public static ImmutableArray<JournalEntry> Latest(ImmutableArray<JournalEntry> entries)
     {
         var lastIndexByOp = new Dictionary<string, int>(StringComparer.Ordinal);
-        for (var i = 0; i < entries.Length; i++)
-        {
-            lastIndexByOp[entries[i].OpId] = i;
-        }
+        for (var i = 0; i < entries.Length; i++) lastIndexByOp[entries[i].OpId] = i;
         var result = ImmutableArray.CreateBuilder<JournalEntry>(lastIndexByOp.Count);
         for (var i = 0; i < entries.Length; i++)
-        {
-            if (lastIndexByOp.TryGetValue(entries[i].OpId, out var last) && last == i)
-            {
-                result.Add(entries[i]);
-            }
-        }
+            if (lastIndexByOp.TryGetValue(entries[i].OpId, out var last) && last == i) result.Add(entries[i]);
         return result.ToImmutable();
     }
 
@@ -78,15 +44,10 @@ public sealed class JournalView(
         foreach (var entry in latest)
         {
             if (entry.Kind == OperationKind.Create && entry.State is OperationState.Prepared or OperationState.Ambiguous)
-            {
                 pending.Add(entry);
-            }
-
             switch (entry.IssueNumber)
             {
-                case Some<long> numberSome:
-                {
-                    var number = numberSome.Value;
+                case Some<long> { Value: var number }:
                     if (entry.Kind == OperationKind.Resolve && entry.State == OperationState.Confirmed)
                     {
                         resolved.Add(number);
@@ -108,7 +69,6 @@ public sealed class JournalView(
                         list.Add(entry);
                     }
                     break;
-                }
                 case None:
                     break;
             }
@@ -116,12 +76,7 @@ public sealed class JournalView(
 
         var reopens = ImmutableArray.CreateBuilder<JournalEntry>();
         foreach (var number in pendingReopenOrder)
-        {
-            if (pendingReopens.TryGetValue(number, out var list))
-            {
-                reopens.AddRange(list);
-            }
-        }
+            if (pendingReopens.TryGetValue(number, out var list)) reopens.AddRange(list);
         return new JournalView(pending.ToImmutable(), resolved.ToImmutable(), reopens.ToImmutable());
     }
 }

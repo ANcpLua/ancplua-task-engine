@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using System.Text.RegularExpressions;
+using Ancplua.TaskEngine.Core.Canonical;
 using Ancplua.TaskEngine.Core.Model;
 using Ancplua.TaskEngine.Core.Rendering;
 using Fprog;
@@ -13,68 +15,21 @@ public sealed class LoadedScan(ScanReport report, ImmutableArray<InputFile> inpu
     public ImmutableArray<InputFile> Inputs { get; } = inputs;
 }
 
-public sealed record SarifSuppression(Option<string> Status);
-
-public sealed record SarifLocation(
-    bool HasPhysicalLocation,
-    Option<string> ArtifactUri,
-    Option<int> StartLine,
-    Option<int> StartColumn,
-    Option<int> EndLine,
-    Option<int> EndColumn,
-    Option<string> LogicalName);
-
-public sealed class SarifResult(
-    Option<string> ruleId,
-    Option<string> kind,
-    Option<string> level,
-    Option<string> message,
-    ImmutableArray<SarifSuppression> suppressions,
-    ImmutableArray<SarifLocation> locations,
-    ImmutableDictionary<string, string> partialFingerprints)
+/// <summary>Pure validation, SARIF 2.1.0 mapping from <see cref="CanonicalValue"/> and path normalization.</summary>
+public static partial class ScanInputs
 {
-    public Option<string> RuleId { get; } = ruleId;
-    public Option<string> Kind { get; } = kind;
-    public Option<string> Level { get; } = level;
-    public Option<string> Message { get; } = message;
-    public ImmutableArray<SarifSuppression> Suppressions { get; } = suppressions;
-    public ImmutableArray<SarifLocation> Locations { get; } = locations;
-    public ImmutableDictionary<string, string> PartialFingerprints { get; } = partialFingerprints;
-}
+    [GeneratedRegex("^[0-9a-f]{40}$", RegexOptions.CultureInvariant)]
+    private static partial Regex CommitPattern();
 
-public sealed record SarifInvocation(bool ExecutionSuccessful, bool HasErrorNotification);
+    [GeneratedRegex("^[A-Za-z]:", RegexOptions.CultureInvariant)]
+    private static partial Regex DrivePrefixPattern();
 
-public sealed class SarifRun(
-    Option<ToolRef> tool,
-    Option<string> provenanceCommit,
-    ImmutableArray<SarifInvocation> invocations,
-    ImmutableArray<SarifResult> results)
-{
-    public Option<ToolRef> Tool { get; } = tool;
-    public Option<string> ProvenanceCommit { get; } = provenanceCommit;
-    public ImmutableArray<SarifInvocation> Invocations { get; } = invocations;
-    public ImmutableArray<SarifResult> Results { get; } = results;
-}
-
-public sealed class SarifLog(Option<string> version, ImmutableArray<SarifRun> runs)
-{
-    public Option<string> Version { get; } = version;
-    public ImmutableArray<SarifRun> Runs { get; } = runs;
-}
-
-/// <summary>Pure validation, SARIF mapping and repository-relative path normalization.</summary>
-public static class ScanInputs
-{
     public static Result<LoadedScan, string> ValidateScanReport(ScanReport report, InputFile input, string source)
     {
         if (report.SchemaVersion != 1)
-        {
             return new Error<string>($"{source}: schemaVersion {report.SchemaVersion.ToString(CultureInfo.InvariantCulture)} is not supported (expected 1).");
-        }
         if (report.Kind != ScanReport.KindName)
-        {
             return new Error<string>($"{source}: kind must be \"{ScanReport.KindName}\", not \"{report.Kind}\".");
-        }
         return Validate(report, source) switch
         {
             Ok<ScanReport> ok => new Ok<LoadedScan>(new LoadedScan(ok.Value, [input])),
@@ -82,73 +37,82 @@ public static class ScanInputs
         };
     }
 
-    public static Result<LoadedScan, string> MapSarif(
-        SarifLog log,
-        InputFile input,
-        string source,
-        Option<string> commitOverride,
-        ImmutableDictionary<string, string> resolvedFileUris)
+    /// <summary>Every distinct artifact URI in a parsed SARIF tree so the shell can resolve file:// symlinks up front.</summary>
+    public static ImmutableArray<string> SarifArtifactUris(CanonicalValue root)
     {
-        if (log.Runs.IsEmpty)
+        var uris = ImmutableArray.CreateBuilder<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var run in root.Arr("runs"))
         {
-            return new Error<string>($"{source}: not a SARIF log with runs.");
+            foreach (var result in run.Arr("results"))
+            {
+                if (result.Arr("locations") is not [var first, ..]) continue;
+                var uri = first.PropObj("physicalLocation") switch
+                {
+                    Some<CanonicalObject> p => p.Value.PropObj("artifactLocation") switch { Some<CanonicalObject> a => a.Value.Str("uri"), None => new None() },
+                    None => new None(),
+                };
+                switch (uri) { case Some<string> s when seen.Add(s.Value): uris.Add(s.Value); break; case Some<string> or None: break; }
+            }
         }
-        switch (log.Version)
-        {
-            case Some<string> ver when ver.Value != "2.1.0":
-                return new Error<string>($"{source}: SARIF version \"{ver.Value}\" is not supported (expected 2.1.0; for Roslyn pass ErrorLog=file.sarif,version=2.1).");
-            case Some<string> or None:
-                break;
-        }
+        return uris.ToImmutable();
+    }
+
+    public static Result<LoadedScan, string> MapSarif(
+        CanonicalValue root, InputFile input, string source, Option<string> commitOverride, ImmutableDictionary<string, string> resolvedFileUris)
+    {
+        var runs = root.Arr("runs");
+        if (runs.IsEmpty) return new Error<string>($"{source}: not a SARIF log with runs.");
+        var ver = root.Str("version").Or("2.1.0");
+        if (ver != "2.1.0")
+            return new Error<string>($"{source}: SARIF version \"{ver}\" is not supported (expected 2.1.0; for Roslyn pass ErrorLog=file.sarif,version=2.1).");
 
         Option<ToolRef> tool = new None();
         var commit = commitOverride;
         var complete = true;
         var findings = ImmutableArray.CreateBuilder<Finding>();
 
-        foreach (var run in log.Runs)
+        foreach (var run in runs)
         {
-            switch (MergeRunTool(tool, run.Tool, source))
+            Option<ToolRef> runToolOpt = run.PropObj("tool") switch
             {
-                case Ok<ToolRef> okTool:
-                    tool = new Some<ToolRef>(okTool.Value);
-                    break;
-                case Error<string> error:
-                    return new Error<string>(error.Reason);
-            }
-
-            switch (MergeRunCommit(commitOverride, commit, run.ProvenanceCommit, source))
-            {
-                case Ok<Option<string>> okCommit:
-                    commit = okCommit.Value;
-                    break;
-                case Error<string> error:
-                    return new Error<string>(error.Reason);
-            }
-
-            foreach (var invocation in run.Invocations)
-            {
-                if (!invocation.ExecutionSuccessful || invocation.HasErrorNotification)
+                Some<CanonicalObject> t => t.Value.PropObj("driver") switch
                 {
+                    Some<CanonicalObject> d => new Some<ToolRef>(new ToolRef(
+                        NonEmpty(d.Value.Str("name")).Or("unknown"),
+                        NonEmpty(d.Value.Str("semanticVersion")).Or(NonEmpty(d.Value.Str("version")).Or("unknown")))),
+                    None => new None(),
+                },
+                None => new None(),
+            };
+            switch (MergeRunTool(tool, runToolOpt, source))
+            {
+                case Ok<ToolRef> okTool: tool = new Some<ToolRef>(okTool.Value); break;
+                case Error<string> error: return new Error<string>(error.Reason);
+            }
+
+            var provenanceCommit = run.Arr("versionControlProvenance") is [var firstProv, ..] ? firstProv.Str("revisionId") : new None();
+            switch (MergeRunCommit(commitOverride, commit, provenanceCommit, source))
+            {
+                case Ok<Option<string>> okCommit: commit = okCommit.Value; break;
+                case Error<string> error: return new Error<string>(error.Reason);
+            }
+
+            foreach (var inv in run.Arr("invocations"))
+            {
+                if (!inv.Bool("executionSuccessful").Or(true)
+                    || HasErrorNotification(inv, "toolExecutionNotifications")
+                    || HasErrorNotification(inv, "toolConfigurationNotifications"))
                     complete = false;
-                }
             }
 
-            foreach (var result in run.Results)
+            foreach (var result in run.Arr("results"))
             {
-                var isNonFail = result.Kind switch
-                {
-                    Some<string> k => k.Value != "fail",
-                    None => false,
-                };
-                if (isNonFail || IsSuppressed(result)) continue;
+                if (!result.IsObject() || result.Str("kind").Or("fail") != "fail" || IsSuppressed(result)) continue;
                 switch (ToFinding(result, source, resolvedFileUris))
                 {
-                    case Ok<Finding> ok:
-                        findings.Add(ok.Value);
-                        break;
-                    case Error<string> error:
-                        return new Error<string>(error.Reason);
+                    case Ok<Finding> ok: findings.Add(ok.Value); break;
+                    case Error<string> error: return new Error<string>(error.Reason);
                 }
             }
         }
@@ -169,64 +133,32 @@ public static class ScanInputs
     public static Result<ScanReport, string> Validate(ScanReport report, string source)
     {
         if (string.IsNullOrWhiteSpace(report.Tool.Name) || string.IsNullOrEmpty(IssueBody.ToolLabel(report.Tool.Name)))
-        {
             return new Error<string>($"{source}: tool.name is empty.");
-        }
         if (string.IsNullOrWhiteSpace(report.Tool.Version))
-        {
             return new Error<string>($"{source}: tool.version is empty.");
-        }
-        if (!IsLowerHex(report.Commit, 40, 40))
-        {
+        if (!CommitPattern().IsMatch(report.Commit))
             return new Error<string>($"{source}: commit must be 40 lowercase hex digits, not \"{report.Commit}\".");
-        }
+
         for (var i = 0; i < report.Findings.Length; i++)
         {
             var f = report.Findings[i];
             var where = $"{source}: findings[{i.ToString(CultureInfo.InvariantCulture)}]";
             if (string.IsNullOrWhiteSpace(f.RuleId)) return new Error<string>($"{where}: ruleId is empty.");
             if (f.RuleId.Length > 200) return new Error<string>($"{where}: ruleId exceeds 200 characters.");
-            switch (f.DefectKind)
-            {
-                case Some<string> dk when string.IsNullOrWhiteSpace(dk.Value) || dk.Value.Length > 200:
-                    return new Error<string>($"{where}: defectKind must be 1..200 non-whitespace characters.");
-                case Some<string> or None:
-                    break;
-            }
+            if (f.DefectKind.IsSome() && (string.IsNullOrWhiteSpace(f.DefectKind.Or("")) || f.DefectKind.Or("").Length > 200))
+                return new Error<string>($"{where}: defectKind must be 1..200 non-whitespace characters.");
             if (string.IsNullOrWhiteSpace(f.Message)) return new Error<string>($"{where}: message is empty.");
             if (string.IsNullOrWhiteSpace(f.Location.Path)) return new Error<string>($"{where}: location.path is empty.");
             if (f.Location.StartLine < 1) return new Error<string>($"{where}: location.startLine must be at least 1.");
-            switch (f.Location.StartColumn)
-            {
-                case Some<int> col when col.Value < 1:
-                    return new Error<string>($"{where}: location.startColumn must be at least 1.");
-                case Some<int> or None:
-                    break;
-            }
-            switch (f.Location.EndLine)
-            {
-                case Some<int> line when line.Value < 1:
-                    return new Error<string>($"{where}: location.endLine must be at least 1.");
-                case Some<int> or None:
-                    break;
-            }
-            switch (f.Location.EndColumn)
-            {
-                case Some<int> col when col.Value < 1:
-                    return new Error<string>($"{where}: location.endColumn must be at least 1.");
-                case Some<int> or None:
-                    break;
-            }
+            if (f.Location.StartColumn.Or(1) < 1) return new Error<string>($"{where}: location.startColumn must be at least 1.");
+            if (f.Location.EndLine.Or(1) < 1) return new Error<string>($"{where}: location.endLine must be at least 1.");
+            if (f.Location.EndColumn.Or(1) < 1) return new Error<string>($"{where}: location.endColumn must be at least 1.");
+
             var normalized = NormalizePath(f.Location.Path);
-            if (normalized.Length == 0
-                || normalized.StartsWith('/')
-                || normalized == ".."
-                || normalized.StartsWith("../", StringComparison.Ordinal)
-                || normalized.Contains(":/", StringComparison.Ordinal)
-                || HasDrivePrefix(normalized))
-            {
+            if (normalized.Length == 0 || normalized.StartsWith('/') || normalized == ".."
+                || normalized.StartsWith("../", StringComparison.Ordinal) || normalized.Contains(":/", StringComparison.Ordinal)
+                || DrivePrefixPattern().IsMatch(normalized))
                 return new Error<string>($"{where}: location.path must be relative to the repository root, not \"{f.Location.Path}\".");
-            }
         }
         return new Ok<ScanReport>(report);
     }
@@ -235,39 +167,15 @@ public static class ScanInputs
     {
         var normalized = path.Replace('\\', '/');
         var rooted = normalized.StartsWith('/');
-        var parts = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        var stack = new List<string>(parts.Length);
-        foreach (var part in parts)
+        var stack = new List<string>();
+        foreach (var part in normalized.Split('/', StringSplitOptions.RemoveEmptyEntries))
         {
             if (part == ".") continue;
-            if (part == "..")
-            {
-                if (stack.Count > 0 && stack[^1] != "..")
-                {
-                    stack.RemoveAt(stack.Count - 1);
-                }
-                else if (!rooted)
-                {
-                    stack.Add("..");
-                }
-            }
-            else
-            {
-                stack.Add(part);
-            }
+            if (part == "..") { if (stack.Count > 0 && stack[^1] != "..") stack.RemoveAt(stack.Count - 1); else if (!rooted) stack.Add(".."); }
+            else stack.Add(part);
         }
         var joined = string.Join("/", stack);
         return rooted ? "/" + joined : joined;
-    }
-
-    public static bool IsLowerHex(string text, int minLength, int maxLength)
-    {
-        if (text.Length < minLength || text.Length > maxLength) return false;
-        foreach (var c in text)
-        {
-            if (c is not ((>= '0' and <= '9') or (>= 'a' and <= 'f'))) return false;
-        }
-        return true;
     }
 
     private static Result<ToolRef, string> MergeRunTool(Option<ToolRef> current, Option<ToolRef> next, string source) => next switch
@@ -281,8 +189,7 @@ public static class ScanInputs
         },
     };
 
-    private static Result<Option<string>, string> MergeRunCommit(
-        Option<string> commitOverride, Option<string> current, Option<string> runCommitOpt, string source) =>
+    private static Result<Option<string>, string> MergeRunCommit(Option<string> commitOverride, Option<string> current, Option<string> runCommitOpt, string source) =>
         (commitOverride, runCommitOpt) switch
         {
             (None, Some<string> runCommit) => current switch
@@ -294,99 +201,102 @@ public static class ScanInputs
             (Some<string>, Some<string>) or (Some<string>, None) or (None, None) => new Ok<Option<string>>(current),
         };
 
-    private static bool HasDrivePrefix(string path) =>
-        path.Length >= 2 && path[1] == ':' && path[0] is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z');
+    private static bool HasErrorNotification(CanonicalValue inv, string prop) => inv.Arr(prop).Any(n => n.Str("level").Or("") == "error");
 
     /// <summary>SARIF 2.1.0 §3.27.23: a suppression whose status is absent or "accepted" suppresses the result.</summary>
-    private static bool IsSuppressed(SarifResult result)
-    {
-        foreach (var suppression in result.Suppressions)
-        {
-            var suppressed = suppression.Status switch
-            {
-                None => true,
-                Some<string> s => s.Value == "accepted",
-            };
-            if (suppressed) return true;
-        }
-        return false;
-    }
+    private static bool IsSuppressed(CanonicalValue result) =>
+        result.Arr("suppressions").Any(s => s.IsObject() && s.Str("status").Or("accepted") == "accepted");
 
-    private static Result<Finding, string> ToFinding(
-        SarifResult result, string source, ImmutableDictionary<string, string> resolvedFileUris) =>
-        result.RuleId switch
+    private static Result<Finding, string> ToFinding(CanonicalValue result, string source, ImmutableDictionary<string, string> resolvedFileUris)
+    {
+        var ruleIdOpt = result.Str("ruleId") switch
+        {
+            Some<string> r => new Some<string>(r.Value),
+            None => result.PropObj("rule") switch { Some<CanonicalObject> r => r.Value.Str("id"), None => new None() },
+        };
+        return ruleIdOpt switch
         {
             None => new Error<string>($"{source}: a result has no ruleId."),
-            Some<string> someRule => ToFindingWithRule(result, someRule.Value, source, resolvedFileUris),
-        };
-
-    private static Result<Finding, string> ToFindingWithRule(
-        SarifResult result, string ruleId, string source, ImmutableDictionary<string, string> resolvedFileUris)
-    {
-        var message = result.Message switch
-        {
-            Some<string> someMessage => someMessage.Value,
-            None => ruleId,
-        };
-        var severity = result.Level switch
-        {
-            Some<string> { Value: "error" } => Severity.Error,
-            Some<string> { Value: "note" or "none" } => Severity.Note,
-            Some<string> or None => Severity.Warning,
-        };
-
-        if (result.Locations is not [var first, ..])
-        {
-            return new Error<string>($"{source}: result for {ruleId} has no location.");
-        }
-        if (!first.HasPhysicalLocation)
-        {
-            return new Error<string>($"{source}: result for {ruleId} has no physical location; the engine needs a file and line.");
-        }
-        return first.ArtifactUri switch
-        {
-            None => new Error<string>($"{source}: result for {ruleId} has no artifact URI."),
-            Some<string> someUri => BuildFinding(ruleId, severity, message, first, someUri.Value, result.PartialFingerprints, resolvedFileUris),
+            Some<string> ruleId => ToFindingWithRule(result, ruleId.Value, source, resolvedFileUris),
         };
     }
 
-    private static Result<Finding, string> BuildFinding(
-        string ruleId,
-        Severity severity,
-        string message,
-        SarifLocation first,
-        string uri,
-        ImmutableDictionary<string, string> partialFingerprints,
-        ImmutableDictionary<string, string> resolvedFileUris)
+    private static Result<Finding, string> ToFindingWithRule(CanonicalValue result, string ruleId, string source, ImmutableDictionary<string, string> resolvedFileUris)
     {
-        var startLine = first.StartLine switch
+        var message = (result.PropObj("message") switch { Some<CanonicalObject> m => m.Value.Str("text"), None => new None() }).Or(ruleId);
+        var severity = result.Str("level").Or("warning") switch { "error" => Severity.Error, "note" or "none" => Severity.Note, _ => Severity.Warning };
+        if (result.Arr("locations") is not [var first, ..]) return new Error<string>($"{source}: result for {ruleId} has no location.");
+
+        Option<string> anchor = first.Arr("logicalLocations") is [var logical, ..]
+            ? (logical.Str("fullyQualifiedName") switch { Some<string> fqn => new Some<string>(fqn.Value), None => logical.Str("name") })
+            : new None();
+
+        return first.PropObj("physicalLocation") switch
         {
-            Some<int> line => line.Value,
-            None => 1,
+            None => new Error<string>($"{source}: result for {ruleId} has no physical location; the engine needs a file and line."),
+            Some<CanonicalObject> phys => phys.Value.PropObj("artifactLocation") switch
+            {
+                None => new Error<string>($"{source}: result for {ruleId} has no physical location; the engine needs a file and line."),
+                Some<CanonicalObject> art => art.Value.Str("uri") switch
+                {
+                    None => new Error<string>($"{source}: result for {ruleId} has no artifact URI."),
+                    Some<string> uri => ParseRegion(phys.Value.Prop("region").Or(CanonicalNull.Instance), source) switch
+                    {
+                        Error<string> e => new Error<string>(e.Reason),
+                        Ok<(Option<int> SL, Option<int> SC, Option<int> EL, Option<int> EC)> r => new Ok<Finding>(new Finding(
+                            ruleId, severity, message,
+                            new SourceLocation(resolvedFileUris.TryGetValue(uri.Value, out var res) ? res : NormalizePath(Uri.UnescapeDataString(uri.Value)),
+                                r.Value.SL.Or(1), r.Value.SC, r.Value.EL, r.Value.EC),
+                            new None(), anchor,
+                            result.PropObj("partialFingerprints") switch { Some<CanonicalObject> fp => FormatFingerprints(fp.Value.Properties), None => new None() },
+                            new None())),
+                    },
+                },
+            },
         };
-        var path = ResolveArtifactUri(uri, resolvedFileUris);
-        var location = new SourceLocation(path, startLine, first.StartColumn, first.EndLine, first.EndColumn);
-
-        Option<string> fingerprint;
-        if (partialFingerprints.IsEmpty)
-        {
-            fingerprint = new None();
-        }
-        else
-        {
-            var parts = partialFingerprints
-                .OrderBy(p => p.Key, StringComparer.Ordinal)
-                .Select(p => $"{p.Key}={p.Value}")
-                .ToImmutableArray();
-            fingerprint = new Some<string>(string.Join(";", parts));
-        }
-
-        return new Ok<Finding>(new Finding(
-            ruleId, severity, message, location, new None(), first.LogicalName, fingerprint, new None()));
     }
 
-    private static string ResolveArtifactUri(string uri, ImmutableDictionary<string, string> resolvedFileUris) =>
-        resolvedFileUris.TryGetValue(uri, out var resolved)
-            ? resolved
-            : NormalizePath(Uri.UnescapeDataString(uri));
+    private static Result<(Option<int>, Option<int>, Option<int>, Option<int>), string> ParseRegion(CanonicalValue region, string source) =>
+        OptionalInt(region, "startLine", source) switch
+        {
+            Error<string> e => new Error<string>(e.Reason),
+            Ok<Option<int>> sl => OptionalInt(region, "startColumn", source) switch
+            {
+                Error<string> e => new Error<string>(e.Reason),
+                Ok<Option<int>> sc => OptionalInt(region, "endLine", source) switch
+                {
+                    Error<string> e => new Error<string>(e.Reason),
+                    Ok<Option<int>> el => OptionalInt(region, "endColumn", source) switch
+                    {
+                        Error<string> e => new Error<string>(e.Reason),
+                        Ok<Option<int>> ec => new Ok<(Option<int>, Option<int>, Option<int>, Option<int>)>((sl.Value, sc.Value, el.Value, ec.Value)),
+                    },
+                },
+            },
+        };
+
+    private static Result<Option<int>, string> OptionalInt(CanonicalValue region, string name, string source) =>
+        region.Prop(name) switch
+        {
+            None => new Ok<Option<int>>(new None()),
+            Some<CanonicalValue> v => v.Value.AsInt() switch
+            {
+                Some<long> n when n.Value is >= int.MinValue and <= int.MaxValue => new Ok<Option<int>>(new Some<int>((int)n.Value)),
+                Some<long> or None => new Error<string>($"{source}: SARIF region.{name} must be an integer."),
+            },
+        };
+
+    private static Option<string> FormatFingerprints(ImmutableDictionary<string, CanonicalValue> properties)
+    {
+        var parts = ImmutableArray.CreateBuilder<string>();
+        foreach (var (key, value) in properties.OrderBy(p => p.Key, StringComparer.Ordinal))
+            switch (value.AsString()) { case Some<string> s: parts.Add($"{key}={s.Value}"); break; case None: break; }
+        return parts.Count == 0 ? new None() : new Some<string>(string.Join(";", parts.ToImmutable()));
+    }
+
+    private static Option<string> NonEmpty(Option<string> value) => value switch
+    {
+        Some<string> s when !string.IsNullOrWhiteSpace(s.Value) => new Some<string>(s.Value),
+        Some<string> or None => new None(),
+    };
 }

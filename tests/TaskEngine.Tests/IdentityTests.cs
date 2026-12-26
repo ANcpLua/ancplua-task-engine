@@ -83,8 +83,8 @@ public sealed class TaskIdentityTests
 
         Assert.AreEqual(first.Run.RunKey, second.Run.RunKey);
         Assert.AreEqual(
-            EngineJson.SerializeExport(TaskRenderer.Export(first, first.Tasks, EngineInfo.Generator)),
-            EngineJson.SerializeExport(TaskRenderer.Export(second, second.Tasks, EngineInfo.Generator)));
+            EngineJson.Serialize(TaskRenderer.Export(first, first.Tasks, EngineInfo.Generator)),
+            EngineJson.Serialize(TaskRenderer.Export(second, second.Tasks, EngineInfo.Generator)));
     }
 
     [TestMethod]

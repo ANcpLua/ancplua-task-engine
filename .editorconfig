@@ -22,8 +22,8 @@ csharp_style_namespace_declarations = file_scoped:warning
 # Union exhaustiveness and empty-union findings fail the build across the solution.
 dotnet_analyzer_diagnostic.category-Unions.severity = error
 
-# SHA256.HashData is a pure deterministic byte-to-digest function, verified zero-effect by `ref effects --pure`.
-fprog_pure_apis = System.Security.Cryptography.SHA256
+# SHA256.HashData and CultureInvariant Regex over fixed patterns are deterministic pure functions (verified zero-effect by `ref effects --pure`).
+fprog_pure_apis = System.Security.Cryptography.SHA256, System.Text.RegularExpressions
 
 [*.md]
 trim_trailing_whitespace = false

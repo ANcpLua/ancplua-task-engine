@@ -11,10 +11,8 @@ public static class ConfigFiles
     {
         var path = Path.Combine(repositoryRoot, EngineConfig.RelativePath);
         if (!File.Exists(path))
-        {
             return new Error<string>($"No configuration at {path}. Run `task-engine init --owner OWNER --name NAME` first.");
-        }
-        return EngineJson.DeserializeConfig(File.ReadAllText(path), path) switch
+        return EngineJson.Deserialize<EngineConfig>(File.ReadAllText(path), path) switch
         {
             Ok<EngineConfig> ok => ok.Value.Validate(path),
             Error<string> error => new Error<string>(error.Reason),
@@ -30,7 +28,7 @@ public static class ConfigFiles
 
     private static Result<EngineConfig, string> Write(EngineConfig config, string repositoryRoot)
     {
-        StateFiles.WriteAtomic(Path.Combine(repositoryRoot, EngineConfig.RelativePath), EngineJson.SerializeConfig(config));
+        StateFiles.WriteAtomic(Path.Combine(repositoryRoot, EngineConfig.RelativePath), EngineJson.Serialize(config));
         return new Ok<EngineConfig>(config);
     }
 }

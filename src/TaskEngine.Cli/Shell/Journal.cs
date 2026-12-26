@@ -5,10 +5,7 @@ using Fprog;
 
 namespace Ancplua.TaskEngine.State;
 
-/// <summary>
-/// Append-only record of every remote write (docs/architecture.md, "Reconciliation"). Each line is
-/// flushed to disk before the request it records is sent, so a crash can never hide a write.
-/// </summary>
+/// <summary>Append-only record of every remote write, flushed before each remote request.</summary>
 public sealed class Journal(string path, TimeProvider time)
 {
     public string Path { get; } = path;
@@ -16,10 +13,7 @@ public sealed class Journal(string path, TimeProvider time)
     public JournalEntry Append(string opId, string taskId, OperationKind kind, OperationState state, long? issueNumber = null, string? detail = null)
     {
         var entry = new JournalEntry(
-            opId,
-            taskId,
-            kind,
-            state,
+            opId, taskId, kind, state,
             issueNumber.HasValue ? new Some<long>(issueNumber.Value) : new None(),
             detail is not null ? new Some<string>(detail) : new None(),
             time.GetUtcNow());
@@ -32,8 +26,7 @@ public sealed class Journal(string path, TimeProvider time)
             if (stream.ReadByte() != '\n') prefix = "\n";
         }
         stream.Seek(0, SeekOrigin.End);
-        var line = prefix + EngineJson.SerializeJournalEntryLine(entry) + "\n";
-        stream.Write(Encoding.UTF8.GetBytes(line));
+        stream.Write(Encoding.UTF8.GetBytes(prefix + EngineJson.SerializeLine(entry) + "\n"));
         stream.Flush(flushToDisk: true);
         return entry;
     }
@@ -44,24 +37,13 @@ public sealed class Journal(string path, TimeProvider time)
         var entries = ImmutableArray.CreateBuilder<JournalEntry>();
         foreach (var line in File.ReadAllLines(Path))
         {
-            if (line.Length == 0) continue;
-            switch (EngineJson.TryDeserializeJournalLine(line))
-            {
-                case Some<JournalEntry> entry:
-                    entries.Add(entry.Value);
-                    break;
-                case None:
-                    break;
-            }
+            if (line.Length > 0 && EngineJson.TryDeserializeLine<JournalEntry>(line) is Some<JournalEntry> entry)
+                entries.Add(entry.Value);
         }
         return entries.ToImmutable();
     }
 
-    /// <summary>The newest entry of each operation.</summary>
     public ImmutableArray<JournalEntry> Latest() => JournalView.Latest(ReadAll());
-
-    /// <summary>Creates whose outcome is unknown: they block a new create for the same task.</summary>
     public ImmutableArray<JournalEntry> PendingCreates() => View().PendingCreates;
-
     public JournalView View() => JournalView.From(ReadAll());
 }

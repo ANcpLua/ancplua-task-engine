@@ -18,12 +18,8 @@ public static class Identity
     public static Result<string, string> Task(
         string repositoryStableId, string scanner, string ruleId, string defectKind, string scopeKey) =>
         CanonicalJson.Hash(CanonicalJson.Array(
-            new CanonicalString("task:v1"),
-            new CanonicalString(repositoryStableId),
-            new CanonicalString(scanner),
-            new CanonicalString(ruleId),
-            new CanonicalString(defectKind),
-            new CanonicalString(scopeKey)));
+            CanonicalJson.Str("task:v1"), CanonicalJson.Str(repositoryStableId), CanonicalJson.Str(scanner),
+            CanonicalJson.Str(ruleId), CanonicalJson.Str(defectKind), CanonicalJson.Str(scopeKey)));
 
     /// <summary>
     /// A finding's identity. With an anchor or a fingerprint, line numbers stay out, so moving code
@@ -35,56 +31,36 @@ public static class Identity
         string ruleId, string defectKind, string path, Option<string> anchor, Option<string> fingerprint, string message,
         int startLine, Option<int> startColumn, int occurrence)
     {
-        CanonicalValue position = (anchor, fingerprint) switch
-        {
-            (None, None) => CanonicalJson.Array(new CanonicalInt(startLine), CanonicalJson.OptionalInt(startColumn)),
-            (Some<string>, None) or (None, Some<string>) or (Some<string>, Some<string>) => CanonicalNull.Instance,
-        };
+        var position = !anchor.IsSome() && !fingerprint.IsSome()
+            ? CanonicalJson.Array(CanonicalJson.Int(startLine), CanonicalJson.OptionalInt(startColumn))
+            : CanonicalNull.Instance;
         return CanonicalJson.Hash(CanonicalJson.Array(
-            new CanonicalString("finding:v1"),
-            new CanonicalString(ruleId),
-            new CanonicalString(defectKind),
-            new CanonicalString(path),
-            CanonicalJson.OptionalString(anchor),
-            CanonicalJson.OptionalString(fingerprint),
-            new CanonicalString(message),
-            position,
-            new CanonicalInt(occurrence)));
+            CanonicalJson.Str("finding:v1"), CanonicalJson.Str(ruleId), CanonicalJson.Str(defectKind), CanonicalJson.Str(path),
+            CanonicalJson.OptionalString(anchor), CanonicalJson.OptionalString(fingerprint), CanonicalJson.Str(message),
+            position, CanonicalJson.Int(occurrence)));
     }
 
     public static Result<string, string> Evidence(ImmutableArray<CanonicalValue> findingEntries) =>
-        CanonicalJson.Hash(CanonicalJson.Array(
-            new CanonicalString("evidence:v1"),
-            new CanonicalArray(findingEntries)));
+        CanonicalJson.Hash(CanonicalJson.Array(CanonicalJson.Str("evidence:v1"), new CanonicalArray(findingEntries)));
 
     public static Result<string, string> Inputs(ImmutableArray<InputFile> inputs)
     {
         var entries = inputs
-            .OrderBy(i => i.Name, StringComparer.Ordinal)
-            .ThenBy(i => i.Sha256, StringComparer.Ordinal)
-            .Select(i => CanonicalJson.Array(new CanonicalString(i.Name), new CanonicalString(i.Sha256)))
+            .OrderBy(i => i.Name, StringComparer.Ordinal).ThenBy(i => i.Sha256, StringComparer.Ordinal)
+            .Select(i => CanonicalJson.Array(CanonicalJson.Str(i.Name), CanonicalJson.Str(i.Sha256)))
             .ToImmutableArray();
-        return CanonicalJson.Hash(CanonicalJson.Array(
-            new CanonicalString("inputs:v1"),
-            new CanonicalArray(entries)));
+        return CanonicalJson.Hash(CanonicalJson.Array(CanonicalJson.Str("inputs:v1"), new CanonicalArray(entries)));
     }
 
     public static Result<string, string> Run(
         string repositoryStableId, string commit, string inputManifestHash, string scanner, string configurationHash) =>
         CanonicalJson.Hash(CanonicalJson.Array(
-            new CanonicalString("run:v1"),
-            new CanonicalString(repositoryStableId),
-            new CanonicalString(commit),
-            new CanonicalString(inputManifestHash),
-            new CanonicalString(scanner),
-            new CanonicalString(configurationHash)));
+            CanonicalJson.Str("run:v1"), CanonicalJson.Str(repositoryStableId), CanonicalJson.Str(commit),
+            CanonicalJson.Str(inputManifestHash), CanonicalJson.Str(scanner), CanonicalJson.Str(configurationHash)));
 
     public static Result<string, string> Job(string taskId, string evidenceHash, string commit) =>
         CanonicalJson.Hash(CanonicalJson.Array(
-            new CanonicalString("job:v1"),
-            new CanonicalString(taskId),
-            new CanonicalString(evidenceHash),
-            new CanonicalString(commit)));
+            CanonicalJson.Str("job:v1"), CanonicalJson.Str(taskId), CanonicalJson.Str(evidenceHash), CanonicalJson.Str(commit)));
 
     /// <summary>The first 12 hex digits, for people; never used to look anything up on its own.</summary>
     public static string Short(string hash) => hash.Length >= 12 ? hash[..12] : hash;

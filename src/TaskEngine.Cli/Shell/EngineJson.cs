@@ -4,12 +4,11 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Ancplua.TaskEngine.Core;
 using Ancplua.TaskEngine.Core.Canonical;
 using Ancplua.TaskEngine.Core.Config;
-using Ancplua.TaskEngine.Core.Execution;
 using Ancplua.TaskEngine.Core.Model;
-using Ancplua.TaskEngine.Core.State;
 using Fprog;
 
 namespace Ancplua.TaskEngine;
@@ -18,7 +17,6 @@ namespace Ancplua.TaskEngine;
 public static class EngineJson
 {
     public static readonly JsonSerializerOptions Options = CreateOptions(indented: true);
-
     public static readonly JsonSerializerOptions LineOptions = CreateOptions(indented: false);
 
     private static JsonSerializerOptions CreateOptions(bool indented)
@@ -35,120 +33,41 @@ public static class EngineJson
             RespectNullableAnnotations = true,
             RespectRequiredConstructorParameters = true,
             PropertyNameCaseInsensitive = false,
+            TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { ExcludeComputedProperties } },
         };
-        options.Converters.Add(new StrictEnumConverter<Severity>(s => s switch
-        {
-            Severity.Error => "error",
-            Severity.Warning => "warning",
-            Severity.Note => "note",
-            _ => "warning",
-        }, s => s switch
-        {
-            "error" => Severity.Error,
-            "warning" => Severity.Warning,
-            "note" => Severity.Note,
-            _ => null,
-        }));
-        options.Converters.Add(new StrictEnumConverter<OperationKind>(k => k switch
-        {
-            OperationKind.Create => "create",
-            OperationKind.Update => "update",
-            OperationKind.Reopen => "reopen",
-            OperationKind.Resolve => "resolve",
-            _ => "create",
-        }, s => s switch
-        {
-            "create" => OperationKind.Create,
-            "update" => OperationKind.Update,
-            "reopen" => OperationKind.Reopen,
-            "resolve" => OperationKind.Resolve,
-            _ => null,
-        }));
-        options.Converters.Add(new StrictEnumConverter<OperationState>(st => st switch
-        {
-            OperationState.Prepared => "prepared",
-            OperationState.Confirmed => "confirmed",
-            OperationState.Failed => "failed",
-            OperationState.Ambiguous => "ambiguous",
-            OperationState.Abandoned => "abandoned",
-            _ => "prepared",
-        }, s => s switch
-        {
-            "prepared" => OperationState.Prepared,
-            "confirmed" => OperationState.Confirmed,
-            "failed" => OperationState.Failed,
-            "ambiguous" => OperationState.Ambiguous,
-            "abandoned" => OperationState.Abandoned,
-            _ => null,
-        }));
+        options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
         options.Converters.Add(new OptionJsonConverterFactory());
+        options.Converters.Add(new OptionCtorConverterFactory());
         return options;
     }
 
     public static string Serialize<T>(T value) => JsonSerializer.Serialize(value, Options) + "\n";
-
     public static string SerializeLine<T>(T value) => JsonSerializer.Serialize(value, LineOptions);
-
-    public static string SerializeExport(TaskExport export) => Serialize(export);
-
-    public static string SerializeScan(ScanResult scan) => Serialize(ScanResultDto.FromCore(scan));
-
-    public static string SerializeConfig(EngineConfig config) => Serialize(EngineConfigDto.FromCore(config));
-
-    public static string SerializeTask(TaskRecord task) => Serialize(TaskRecordDto.FromCore(task));
-
-    public static string SerializeJournalEntryLine(JournalEntry entry) => SerializeLine(JournalEntryDto.FromCore(entry));
-
-    public static string SerializeJournalList(ImmutableArray<JournalEntry> entries) =>
-        Serialize(entries.Select(JournalEntryDto.FromCore).ToList());
-
-    public static string SerializeJob(JobRecord job) => Serialize(job);
-
-    public static Result<EngineConfig, string> DeserializeConfig(string json, string source) =>
-        Deserialize<EngineConfigDto>(json, source) switch
-        {
-            Ok<EngineConfigDto> ok => new Ok<EngineConfig>(ok.Value.ToCore()),
-            Error<string> error => new Error<string>(error.Reason),
-        };
-
-    public static Result<ScanReport, string> DeserializeScanReport(string json, string source) =>
-        Deserialize<ScanReportDto>(json, source) switch
-        {
-            Ok<ScanReportDto> ok => new Ok<ScanReport>(ok.Value.ToCore()),
-            Error<string> error => new Error<string>(error.Reason),
-        };
-
-    public static Result<ScanResult, string> DeserializeScanResult(string json, string source) =>
-        Deserialize<ScanResultDto>(json, source) switch
-        {
-            Ok<ScanResultDto> ok => new Ok<ScanResult>(ok.Value.ToCore()),
-            Error<string> error => new Error<string>(error.Reason),
-        };
-
-    public static Result<JobRecord, string> DeserializeJob(string json, string source) =>
-        Deserialize<JobRecord>(json, source);
-
-    public static Option<JournalEntry> TryDeserializeJournalLine(string line)
-    {
-        try
-        {
-            var dto = JsonSerializer.Deserialize<JournalEntryDto>(line, LineOptions);
-            return dto is not null ? new Some<JournalEntry>(dto.ToCore()) : new None();
-        }
-        catch (JsonException)
-        {
-            return new None();
-        }
-    }
 
     public static Result<T, string> Deserialize<T>(string json, string source) where T : notnull
     {
         try
         {
-            var value = JsonSerializer.Deserialize<T>(json, Options);
-            return value is not null
+            return JsonSerializer.Deserialize<T>(json, Options) is { } value
                 ? new Ok<T>(value)
                 : new Error<string>($"{source}: the file holds JSON null.");
+        }
+        catch (JsonException e) { return new Error<string>($"{source}: {e.Message}"); }
+    }
+
+    public static Option<T> TryDeserializeLine<T>(string line) where T : notnull
+    {
+        try { return JsonSerializer.Deserialize<T>(line, LineOptions) is { } value ? new Some<T>(value) : new None(); }
+        catch (JsonException) { return new None(); }
+    }
+
+    /// <summary>Parses JSON text into a pure <see cref="CanonicalValue"/> tree for SARIF and GitHub issue readers.</summary>
+    public static Result<CanonicalValue, string> ParseTree(string json, string source)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            return new Ok<CanonicalValue>(FromJsonElement(doc.RootElement));
         }
         catch (JsonException e)
         {
@@ -156,253 +75,112 @@ public static class EngineJson
         }
     }
 
-    /// <summary>Converts parsed JSON into a pure <see cref="CanonicalValue"/>; rejects floating-point numbers.</summary>
+    public static CanonicalValue FromJsonElement(JsonElement el) => el.ValueKind switch
+    {
+        JsonValueKind.True => new CanonicalBool(true),
+        JsonValueKind.False => new CanonicalBool(false),
+        JsonValueKind.String => new CanonicalString(el.GetString() ?? ""),
+        JsonValueKind.Number => el.TryGetInt64(out var i) ? new CanonicalInt(i) : new CanonicalNumber(el.GetDouble()),
+        JsonValueKind.Array => new CanonicalArray(el.EnumerateArray().Select(FromJsonElement).ToImmutableArray()),
+        JsonValueKind.Object => new CanonicalObject(el.EnumerateObject().ToImmutableDictionary(p => p.Name, p => FromJsonElement(p.Value), StringComparer.Ordinal)),
+        _ => CanonicalNull.Instance,
+    };
+
+    /// <summary>Converts a <see cref="JsonNode"/> into a canonical integer-only <see cref="CanonicalValue"/>.</summary>
     public static Result<CanonicalValue, string> FromJsonNode(JsonNode? node)
     {
-        switch (node)
+        if (node is null) return new Ok<CanonicalValue>(CanonicalNull.Instance);
+        var value = FromJsonElement(JsonSerializer.SerializeToElement(node));
+        return CanonicalJson.Encode(value) switch
         {
-            case null:
-                return new Ok<CanonicalValue>(CanonicalNull.Instance);
-            case JsonObject obj:
-            {
-                var builder = ImmutableDictionary.CreateBuilder<string, CanonicalValue>(StringComparer.Ordinal);
-                foreach (var pair in obj)
-                {
-                    switch (FromJsonNode(pair.Value))
-                    {
-                        case Ok<CanonicalValue> ok:
-                            builder[pair.Key] = ok.Value;
-                            break;
-                        case Error<string> error:
-                            return new Error<string>(error.Reason);
-                    }
-                }
-                return new Ok<CanonicalValue>(new CanonicalObject(builder.ToImmutable()));
-            }
-            case JsonArray array:
-            {
-                var builder = ImmutableArray.CreateBuilder<CanonicalValue>(array.Count);
-                foreach (var item in array)
-                {
-                    switch (FromJsonNode(item))
-                    {
-                        case Ok<CanonicalValue> ok:
-                            builder.Add(ok.Value);
-                            break;
-                        case Error<string> error:
-                            return new Error<string>(error.Reason);
-                    }
-                }
-                return new Ok<CanonicalValue>(new CanonicalArray(builder.ToImmutable()));
-            }
-            case JsonValue value when value.TryGetValue(out string? s):
-                return new Ok<CanonicalValue>(new CanonicalString(s));
-            case JsonValue value when value.TryGetValue(out bool b):
-                return new Ok<CanonicalValue>(new CanonicalBool(b));
-            case JsonValue value when value.TryGetValue(out long l):
-                return new Ok<CanonicalValue>(new CanonicalInt(l));
-            default:
-                return new Error<string>($"Canonical JSON allows strings, booleans, integers and null, not '{node.ToJsonString()}'.");
-        }
+            Ok<ImmutableArray<byte>> => new Ok<CanonicalValue>(value),
+            Error<string> => new Error<string>($"Canonical JSON allows strings, booleans, integers and null, not '{node.ToJsonString()}'."),
+        };
     }
 
-    private static Option<T> ToOption<T>(T? value) where T : class => value is not null ? new Some<T>(value) : new None();
-
-    private static Option<T> ToOption<T>(T? value) where T : struct => value.HasValue ? new Some<T>(value.Value) : new None();
-
-    private static T? FromOption<T>(Option<T> option) where T : class => option switch { Some<T> s => s.Value, None => null };
-
-    private static T? FromOptionStruct<T>(Option<T> option) where T : struct => option switch { Some<T> s => s.Value, None => null };
-
-    private sealed record RepositoryRefDto(string Host, string Owner, string Name, long Id)
+    private static void ExcludeComputedProperties(JsonTypeInfo info)
     {
-        public RepositoryRef ToCore() => new(Host, Owner, Name, Id);
-        public static RepositoryRefDto FromCore(RepositoryRef r) => new(r.Host, r.Owner, r.Name, r.Id);
+        if (info.Kind != JsonTypeInfoKind.Object) return;
+        for (var i = info.Properties.Count - 1; i >= 0; i--)
+            if (info.Properties[i] is { Set: null, AssociatedParameter: null }) info.Properties.RemoveAt(i);
     }
 
-    private sealed record SourceLocationDto(string Path, int StartLine, int? StartColumn = null, int? EndLine = null, int? EndColumn = null)
-    {
-        public SourceLocation ToCore() => new(Path, StartLine, ToOption(StartColumn), ToOption(EndLine), ToOption(EndColumn));
-        public static SourceLocationDto FromCore(SourceLocation l) => new(l.Path, l.StartLine, FromOptionStruct(l.StartColumn), FromOptionStruct(l.EndLine), FromOptionStruct(l.EndColumn));
-    }
-
-    private sealed record FindingDto(
-        string RuleId,
-        Severity Severity,
-        string Message,
-        SourceLocationDto Location,
-        string? DefectKind = null,
-        string? Anchor = null,
-        string? Fingerprint = null,
-        string? ScopeKey = null)
-    {
-        public Finding ToCore() => new(RuleId, Severity, Message, Location.ToCore(), ToOption(DefectKind), ToOption(Anchor), ToOption(Fingerprint), ToOption(ScopeKey));
-    }
-
-    private sealed record ScanReportDto(int SchemaVersion, string Kind, ToolRef Tool, string Commit, bool Complete, IReadOnlyList<FindingDto> Findings)
-    {
-        public ScanReport ToCore() => new(SchemaVersion, Kind, Tool, Commit, Complete, [.. Findings.Select(f => f.ToCore())]);
-    }
-
-    private sealed record NormalizedFindingDto(
-        string FindingId,
-        string RuleId,
-        string DefectKind,
-        Severity Severity,
-        string Message,
-        SourceLocationDto Location,
-        string? Anchor = null,
-        string? Fingerprint = null)
-    {
-        public NormalizedFinding ToCore() => new(FindingId, RuleId, DefectKind, Severity, Message, Location.ToCore(), ToOption(Anchor), ToOption(Fingerprint));
-        public static NormalizedFindingDto FromCore(NormalizedFinding f) => new(
-            f.FindingId, f.RuleId, f.DefectKind, f.Severity, f.Message, SourceLocationDto.FromCore(f.Location), FromOption(f.Anchor), FromOption(f.Fingerprint));
-    }
-
-    private sealed record RunInfoDto(string RunKey, bool Complete, ToolRef Tool, IReadOnlyList<InputFile> Inputs)
-    {
-        public RunInfo ToCore() => new(RunKey, Complete, Tool, [.. Inputs]);
-        public static RunInfoDto FromCore(RunInfo r) => new(r.RunKey, r.Complete, r.Tool, r.Inputs);
-    }
-
-    private sealed record TaskRecordDto(
-        string TaskId,
-        string ReadableKey,
-        string RuleId,
-        string DefectKind,
-        string ScopeKey,
-        string Title,
-        string EvidenceHash,
-        IReadOnlyList<NormalizedFindingDto> Findings,
-        IReadOnlyList<string> AcceptanceCriteria)
-    {
-        public TaskRecord ToCore() => new(
-            TaskId, ReadableKey, RuleId, DefectKind, ScopeKey, Title, EvidenceHash,
-            [.. Findings.Select(f => f.ToCore())], [.. AcceptanceCriteria]);
-        public static TaskRecordDto FromCore(TaskRecord t) => new(
-            t.TaskId, t.ReadableKey, t.RuleId, t.DefectKind, t.ScopeKey, t.Title, t.EvidenceHash,
-            t.Findings.Select(NormalizedFindingDto.FromCore).ToList(), t.AcceptanceCriteria);
-    }
-
-    private sealed record ScanResultDto(int SchemaVersion, RepositoryRefDto Repository, string Commit, RunInfoDto Run, IReadOnlyList<TaskRecordDto> Tasks)
-    {
-        public ScanResult ToCore() => new(SchemaVersion, Repository.ToCore(), Commit, Run.ToCore(), [.. Tasks.Select(t => t.ToCore())]);
-        public static ScanResultDto FromCore(ScanResult s) => new(
-            s.SchemaVersion, RepositoryRefDto.FromCore(s.Repository), s.Commit, RunInfoDto.FromCore(s.Run),
-            s.Tasks.Select(TaskRecordDto.FromCore).ToList());
-    }
-
-    private sealed record RuleConfigDto(string? DefectKind = null, string? Title = null, IReadOnlyList<string>? AcceptanceCriteria = null)
-    {
-        public RuleConfig ToCore() => new(
-            ToOption(DefectKind),
-            ToOption(Title),
-            AcceptanceCriteria is not null ? new Some<ImmutableArray<string>>([.. AcceptanceCriteria]) : new None());
-        public static RuleConfigDto FromCore(RuleConfig r) => new(
-            FromOption(r.DefectKind),
-            FromOption(r.Title),
-            r.AcceptanceCriteria switch { Some<ImmutableArray<string>> c => c.Value, None => null });
-    }
-
-    private sealed record EngineConfigDto(
-        int SchemaVersion,
-        RepositoryRefDto Repository,
-        string Grouping = EngineConfig.GroupByRule,
-        PolicyConfig? Policy = null,
-        string Writer = "local",
-        IReadOnlyList<string>? Labels = null,
-        IReadOnlyDictionary<string, RuleConfigDto>? Rules = null)
-    {
-        public EngineConfig ToCore() => new(
-            SchemaVersion,
-            Repository.ToCore(),
-            Grouping,
-            ToOption(Policy),
-            Writer,
-            Labels is not null ? new Some<ImmutableArray<string>>([.. Labels]) : new None(),
-            Rules is not null
-                ? new Some<ImmutableDictionary<string, RuleConfig>>(
-                    Rules.ToImmutableDictionary(p => p.Key, p => p.Value.ToCore(), StringComparer.Ordinal))
-                : new None());
-
-        public static EngineConfigDto FromCore(EngineConfig c) => new(
-            c.SchemaVersion,
-            RepositoryRefDto.FromCore(c.Repository),
-            c.Grouping,
-            FromOption(c.Policy),
-            c.Writer,
-            c.Labels switch { Some<ImmutableArray<string>> l => l.Value, None => null },
-            c.Rules switch
-            {
-                Some<ImmutableDictionary<string, RuleConfig>> r => r.Value.ToDictionary(p => p.Key, p => RuleConfigDto.FromCore(p.Value), StringComparer.Ordinal),
-                None => null,
-            });
-    }
-
-    private sealed record JournalEntryDto(
-        string OpId,
-        string TaskId,
-        OperationKind Kind,
-        OperationState State,
-        long? IssueNumber,
-        string? Detail,
-        DateTimeOffset At)
-    {
-        public JournalEntry ToCore() => new(OpId, TaskId, Kind, State, ToOption(IssueNumber), ToOption(Detail), At);
-        public static JournalEntryDto FromCore(JournalEntry e) => new(
-            e.OpId, e.TaskId, e.Kind, e.State, FromOptionStruct(e.IssueNumber), FromOption(e.Detail), e.At);
-    }
-
-    private sealed class StrictEnumConverter<TEnum>(Func<TEnum, string> format, Func<string, TEnum?> parse) : JsonConverter<TEnum>
-        where TEnum : struct, Enum
-    {
-        public override TEnum Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
-        {
-            if (reader.TokenType != JsonTokenType.String)
-            {
-                throw new JsonException($"Expected string for {typeof(TEnum).Name}.");
-            }
-            var text = reader.GetString() ?? "";
-            return parse(text) ?? throw new JsonException($"Invalid {typeof(TEnum).Name} value '{text}'.");
-        }
-
-        public override void Write(Utf8JsonWriter writer, TEnum value, JsonSerializerOptions options) =>
-            writer.WriteStringValue(format(value));
-    }
+    private static bool IsOptionType(Type t) => t.IsGenericType && t.GetGenericTypeDefinition() == typeof(Option<>);
 
     private sealed class OptionJsonConverterFactory : JsonConverterFactory
     {
-        public override bool CanConvert(Type typeToConvert) =>
-            typeToConvert.IsGenericType && typeToConvert.GetGenericTypeDefinition() == typeof(Option<>);
+        public override bool CanConvert(Type t) => IsOptionType(t);
+        public override JsonConverter CreateConverter(Type t, JsonSerializerOptions o) =>
+            (JsonConverter)Activator.CreateInstance(typeof(Converter<>).MakeGenericType(t.GetGenericArguments()[0]))!;
 
-        public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options)
-        {
-            var inner = typeToConvert.GetGenericArguments()[0];
-            return (JsonConverter)Activator.CreateInstance(typeof(OptionJsonConverter<>).MakeGenericType(inner))!;
-        }
-
-        private sealed class OptionJsonConverter<T> : JsonConverter<Option<T>> where T : notnull
+        private sealed class Converter<T> : JsonConverter<Option<T>> where T : notnull
         {
             public override bool HandleNull => true;
-
-            public override Option<T> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+            public override Option<T> Read(ref Utf8JsonReader r, Type t, JsonSerializerOptions o) =>
+                r.TokenType == JsonTokenType.Null ? new None() : JsonSerializer.Deserialize<T>(ref r, o) is { } v ? new Some<T>(v) : new None();
+            public override void Write(Utf8JsonWriter w, Option<T> v, JsonSerializerOptions o)
             {
-                if (reader.TokenType == JsonTokenType.Null) return new None();
-                var value = JsonSerializer.Deserialize<T>(ref reader, options);
-                return value is not null ? new Some<T>(value) : new None();
+                switch (v) { case Some<T> s: JsonSerializer.Serialize(w, s.Value, o); break; case None: w.WriteNullValue(); break; }
+            }
+        }
+    }
+
+    private sealed class OptionCtorConverterFactory : JsonConverterFactory
+    {
+        public override bool CanConvert(Type t) => t.GetConstructors() is [var ctor] && ctor.GetParameters().Any(p => IsOptionType(p.ParameterType));
+        public override JsonConverter CreateConverter(Type t, JsonSerializerOptions o) =>
+            (JsonConverter)Activator.CreateInstance(typeof(Converter<>).MakeGenericType(t))!;
+
+        private sealed class Converter<T> : JsonConverter<T>
+        {
+            private sealed record Member(string JsonName, Type ParamType, PropertyInfo Prop, bool IsOption, bool IsNullable, object? Default);
+            private static readonly ConstructorInfo Ctor = typeof(T).GetConstructors()[0];
+            private static readonly Member[] Members = BuildMembers();
+            private static readonly HashSet<string> Names = Members.Select(m => m.JsonName).ToHashSet(StringComparer.Ordinal);
+            private static object NoneFor<TV>() where TV : notnull => (Option<TV>)new None();
+
+            private static Member[] BuildMembers()
+            {
+                var nc = new NullabilityInfoContext();
+                return Ctor.GetParameters().Select(p =>
+                {
+                    var name = JsonNamingPolicy.CamelCase.ConvertName(p.Name!);
+                    var prop = typeof(T).GetProperty(p.Name!, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase)!;
+                    var isOpt = IsOptionType(p.ParameterType);
+                    object? def = isOpt ? typeof(Converter<T>).GetMethod(nameof(NoneFor), BindingFlags.Static | BindingFlags.NonPublic)!.MakeGenericMethod(p.ParameterType.GetGenericArguments()[0]).Invoke(null, null)
+                        : p.HasDefaultValue ? p.DefaultValue
+                        : typeof(T) == typeof(EngineConfig) && name == "grouping" ? EngineConfig.GroupByRule
+                        : typeof(T) == typeof(EngineConfig) && name == "writer" ? "local" : null;
+                    return new Member(name, p.ParameterType, prop, isOpt, nc.Create(p).ReadState == NullabilityState.Nullable, def);
+                }).ToArray();
             }
 
-            public override void Write(Utf8JsonWriter writer, Option<T> value, JsonSerializerOptions options)
+            public override T Read(ref Utf8JsonReader r, Type t, JsonSerializerOptions o)
             {
-                switch (value)
+                using var doc = JsonDocument.ParseValue(ref r);
+                if (doc.RootElement.ValueKind != JsonValueKind.Object) throw new JsonException($"Expected JSON object for {typeof(T).Name}.");
+                foreach (var prop in doc.RootElement.EnumerateObject())
+                    if (!Names.Contains(prop.Name)) throw new JsonException($"Unknown property '{prop.Name}' on {typeof(T).Name}.");
+                var args = new object?[Members.Length];
+                for (var i = 0; i < Members.Length; i++)
                 {
-                    case Some<T> some:
-                        JsonSerializer.Serialize(writer, some.Value, options);
-                        break;
-                    case None:
-                        writer.WriteNullValue();
-                        break;
+                    var m = Members[i];
+                    if (doc.RootElement.TryGetProperty(m.JsonName, out var el))
+                    {
+                        if (el.ValueKind == JsonValueKind.Null && !m.IsOption && !m.IsNullable) throw new JsonException($"Property '{m.JsonName}' must not be null.");
+                        args[i] = JsonSerializer.Deserialize(el, m.ParamType, o);
+                    }
+                    else if (m.IsOption || m.Default is not null) args[i] = m.Default;
+                    else throw new JsonException($"Missing required property '{m.JsonName}' on {typeof(T).Name}.");
                 }
+                return (T)Ctor.Invoke(args);
+            }
+
+            public override void Write(Utf8JsonWriter w, T v, JsonSerializerOptions o)
+            {
+                w.WriteStartObject();
+                foreach (var m in Members) { w.WritePropertyName(m.JsonName); JsonSerializer.Serialize(w, m.Prop.GetValue(v), m.Prop.PropertyType, o); }
+                w.WriteEndObject();
             }
         }
     }
@@ -412,11 +190,9 @@ public static class EngineJson
 public static class EngineInfo
 {
     public const string Name = EngineConstants.Name;
-
     public static string Version { get; } =
         typeof(EngineInfo).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
         ?? throw new InvalidOperationException("The engine assembly has no informational version.");
-
     public static GeneratorInfo Generator => new(Name, Version);
 }
 
