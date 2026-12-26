@@ -139,7 +139,7 @@ public static class CommandLine
             ? await GhCliIssueStore.RepositoryIdAsync(host, owner, name, TimeSpan.FromSeconds(30), cancellationToken)
             : long.TryParse(idText, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed : throw new UsageException("--id must be a number.");
         var config = new EngineConfig(1, new RepositoryRef(host, owner, name, id));
-        config.Save(c.Repo);
+        ConfigFiles.Save(config, c.Repo);
         await c.Out.WriteLineAsync($"Wrote {path} for {owner}/{name} (id {id}).", cancellationToken);
         return Success;
     }
@@ -153,8 +153,8 @@ public static class CommandLine
         if ((input is null) == (sarif is null)) throw new UsageException("Give exactly one of --input FILE and --sarif FILE.");
         if (input is not null && commit is not null) throw new UsageException("--commit applies to --sarif only; a scan report names its commit.");
 
-        var config = EngineConfig.Load(c.Repo);
-        var loaded = input is not null ? ScanInputs.ReadScanReport(c.FullPath(input)) : ScanInputs.ReadSarif(c.FullPath(sarif!), commit, c.Repo);
+        var config = ConfigFiles.Load(c.Repo);
+        var loaded = input is not null ? ScanInputFiles.ReadScanReport(c.FullPath(input)) : ScanInputFiles.ReadSarif(c.FullPath(sarif!), commit, c.Repo);
         var scan = TaskBuilder.Build(loaded, config);
         c.State.SaveScan(scan);
 
@@ -247,7 +247,7 @@ public static class CommandLine
         if (apply && snapshot is not null) throw new UsageException("--apply writes to GitHub; it cannot use --remote-snapshot.");
         var timeout = TimeSpan.FromSeconds(timeoutText is null ? 60 : int.TryParse(timeoutText, out var s) && s > 0 ? s : throw new UsageException("--timeout must be a positive number of seconds."));
 
-        var config = EngineConfig.Load(c.Repo);
+        var config = ConfigFiles.Load(c.Repo);
         var state = c.WriterState(config);
         var scan = state.LoadLatestScan();
         if (scan.Repository != config.Repository) throw new EngineException("The latest scan was made for a different repository configuration; scan again.");
@@ -282,7 +282,7 @@ public static class CommandLine
 
     private static int JournalCommand(Context c)
     {
-        var state = c.WriterState(EngineConfig.Load(c.Repo));
+        var state = c.WriterState(ConfigFiles.Load(c.Repo));
         var journal = new Journal(state.JournalPath, c.Env.Time);
         if (c.Args.Positional is ["resolve", var opId])
         {

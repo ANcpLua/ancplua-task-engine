@@ -7,8 +7,6 @@ using Ancplua.TaskEngine.State;
 
 namespace Ancplua.TaskEngine.Execution;
 
-public sealed record JobRecord(string JobId, string TaskId, string EvidenceHash, string Commit, string Worktree, string PromptFile, DateTimeOffset CreatedAt);
-
 /// <summary>
 /// Prepares one execution of a task by Claude Code (docs/architecture.md, "Execution with Claude
 /// Code"): a Git worktree at the pinned commit and the full prompt as a file. The job's identity

@@ -2,7 +2,6 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Ancplua.TaskEngine.Canonical;
 using Ancplua.TaskEngine.Model;
-using Ancplua.TaskEngine.State;
 
 namespace Ancplua.TaskEngine.Config;
 
@@ -36,24 +35,6 @@ public sealed partial record EngineConfig(
     {
         var node = JsonSerializer.SerializeToNode(this, EngineJson.Options);
         return CanonicalJson.Hash(new object?[] { "config:v1", CanonicalJson.FromNode(node) });
-    }
-
-    public static EngineConfig Load(string repositoryRoot)
-    {
-        var path = Path.Combine(repositoryRoot, RelativePath);
-        if (!File.Exists(path))
-        {
-            throw new EngineException($"No configuration at {path}. Run `task-engine init --owner OWNER --name NAME` first.");
-        }
-        var config = EngineJson.Deserialize<EngineConfig>(File.ReadAllText(path), path);
-        config.Validate(path);
-        return config;
-    }
-
-    public void Save(string repositoryRoot)
-    {
-        Validate(RelativePath);
-        StateFiles.WriteAtomic(Path.Combine(repositoryRoot, RelativePath), EngineJson.Serialize(this));
     }
 
     [GeneratedRegex(@"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$")]

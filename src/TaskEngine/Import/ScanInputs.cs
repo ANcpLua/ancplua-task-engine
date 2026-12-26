@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Ancplua.TaskEngine.Model;
@@ -18,14 +16,13 @@ public static partial class ScanInputs
     [GeneratedRegex("^[A-Za-z]:")]
     private static partial Regex DrivePrefixPattern();
 
-    /// <summary>Reads the engine's own format (schemas/scan-report.schema.json).</summary>
-    public static LoadedScan ReadScanReport(string path)
+    /// <summary>Parses the engine's own format (schemas/scan-report.schema.json).</summary>
+    public static LoadedScan ParseScanReport(string text, InputFile input, string source)
     {
-        var (text, input) = ReadInput(path);
-        var report = EngineJson.Deserialize<ScanReport>(text, path);
-        if (report.SchemaVersion != 1) throw new EngineException($"{path}: schemaVersion {report.SchemaVersion} is not supported (expected 1).");
-        if (report.Kind != ScanReport.KindName) throw new EngineException($"{path}: kind must be \"{ScanReport.KindName}\", not \"{report.Kind}\".");
-        Validate(report, path);
+        var report = EngineJson.Deserialize<ScanReport>(text, source);
+        if (report.SchemaVersion != 1) throw new EngineException($"{source}: schemaVersion {report.SchemaVersion} is not supported (expected 1).");
+        if (report.Kind != ScanReport.KindName) throw new EngineException($"{source}: kind must be \"{ScanReport.KindName}\", not \"{report.Kind}\".");
+        Validate(report, source);
         return new LoadedScan(report, [input]);
     }
 
@@ -34,22 +31,21 @@ public static partial class ScanInputs
     /// file becomes part of one scan; the scan is incomplete when any run reports a failed invocation
     /// or an error-level tool notification.
     /// </summary>
-    public static LoadedScan ReadSarif(string path, string? commitOverride, string? repositoryRoot = null)
+    public static LoadedScan ParseSarif(
+        string text, InputFile input, string source, string? commitOverride, IReadOnlyDictionary<string, string>? resolvedFileUris = null)
     {
-        var (text, input) = ReadInput(path);
-        using var document = ParseJson(text, path);
+        using var document = ParseJson(text, source);
         var root = document.RootElement;
         if (!root.TryGetProperty("runs", out var runs) || runs.ValueKind != JsonValueKind.Array || runs.GetArrayLength() == 0)
         {
-            throw new EngineException($"{path}: not a SARIF log with runs.");
+            throw new EngineException($"{source}: not a SARIF log with runs.");
         }
         var version = Optional(root, "version");
         if (version is not null && version != "2.1.0")
         {
-            throw new EngineException($"{path}: SARIF version \"{version}\" is not supported (expected 2.1.0; for Roslyn pass ErrorLog=file.sarif,version=2.1).");
+            throw new EngineException($"{source}: SARIF version \"{version}\" is not supported (expected 2.1.0; for Roslyn pass ErrorLog=file.sarif,version=2.1).");
         }
 
-        var repoRoots = repositoryRoot is null ? null : CandidateRoots(repositoryRoot);
         ToolRef? tool = null;
         string? commit = commitOverride;
         var complete = true;
@@ -59,14 +55,14 @@ public static partial class ScanInputs
             if (!run.TryGetProperty("tool", out var toolElement) || toolElement.ValueKind != JsonValueKind.Object
                 || !toolElement.TryGetProperty("driver", out var driver) || driver.ValueKind != JsonValueKind.Object)
             {
-                throw new EngineException($"{path}: SARIF run is missing tool.driver (expected SARIF 2.1.0).");
+                throw new EngineException($"{source}: SARIF run is missing tool.driver (expected SARIF 2.1.0).");
             }
             var runTool = new ToolRef(
                 NonEmpty(Optional(driver, "name")) ?? "unknown",
                 NonEmpty(Optional(driver, "semanticVersion")) ?? NonEmpty(Optional(driver, "version")) ?? "unknown");
             if (tool is not null && tool != runTool)
             {
-                throw new EngineException($"{path}: runs from different tools ({tool}, {runTool}); import one tool per scan.");
+                throw new EngineException($"{source}: runs from different tools ({tool}, {runTool}); import one tool per scan.");
             }
             tool = runTool;
 
@@ -77,7 +73,7 @@ public static partial class ScanInputs
                 {
                     if (commit is not null && !string.Equals(commit, runCommit, StringComparison.OrdinalIgnoreCase))
                     {
-                        throw new EngineException($"{path}: runs carry different commits ({commit}, {runCommit}); import one commit per scan.");
+                        throw new EngineException($"{source}: runs carry different commits ({commit}, {runCommit}); import one commit per scan.");
                     }
                     commit = runCommit;
                 }
@@ -90,13 +86,13 @@ public static partial class ScanInputs
                 if (result.ValueKind != JsonValueKind.Object) continue;
                 if (Optional(result, "kind") is { } kind && kind != "fail") continue;
                 if (IsSuppressed(result)) continue;
-                findings.Add(ToFinding(result, path, repoRoots));
+                findings.Add(ToFinding(result, source, resolvedFileUris));
             }
         }
 
-        if (commit is null) throw new EngineException($"{path}: no commit in versionControlProvenance; pass --commit SHA.");
+        if (commit is null) throw new EngineException($"{source}: no commit in versionControlProvenance; pass --commit SHA.");
         var report = new ScanReport(1, ScanReport.KindName, tool!, commit.ToLowerInvariant(), complete, findings);
-        Validate(report, path);
+        Validate(report, source);
         return new LoadedScan(report, [input]);
     }
 
@@ -145,7 +141,7 @@ public static partial class ScanInputs
         return false;
     }
 
-    private static Finding ToFinding(JsonElement result, string path, IReadOnlyList<string>? repoRoots)
+    private static Finding ToFinding(JsonElement result, string path, IReadOnlyDictionary<string, string>? resolvedFileUris)
     {
         var ruleId = Optional(result, "ruleId")
             ?? (result.TryGetProperty("rule", out var rule) ? Optional(rule, "id") : null)
@@ -173,7 +169,7 @@ public static partial class ScanInputs
             ?? throw new EngineException($"{path}: result for {ruleId} has no artifact URI.");
         physical.TryGetProperty("region", out var region);
         var location = new SourceLocation(
-            ResolveArtifactUri(uri, repoRoots),
+            ResolveArtifactUri(uri, resolvedFileUris),
             OptionalInt(region, "startLine", path) ?? 1,
             OptionalInt(region, "startColumn", path),
             OptionalInt(region, "endLine", path),
@@ -239,76 +235,16 @@ public static partial class ScanInputs
         }
     }
 
-    private static string ResolveArtifactUri(string uri, IReadOnlyList<string>? repoRoots)
+    private static string ResolveArtifactUri(string uri, IReadOnlyDictionary<string, string>? resolvedFileUris)
     {
-        if (repoRoots is not null
-            && Uri.TryCreate(uri, UriKind.Absolute, out var parsed)
-            && parsed.IsFile
-            && string.IsNullOrEmpty(parsed.Host))
+        if (resolvedFileUris is not null && resolvedFileUris.TryGetValue(uri, out var resolved))
         {
-            var candidates = CandidateRoots(parsed.LocalPath);
-            foreach (var root in repoRoots)
-            {
-                foreach (var candidate in candidates)
-                {
-                    var relative = NormalizePath(Path.GetRelativePath(root, candidate));
-                    if (relative is not "." and not ".."
-                        && !relative.StartsWith("../", StringComparison.Ordinal)
-                        && !Path.IsPathRooted(relative)
-                        && !relative.Contains(":/", StringComparison.Ordinal))
-                    {
-                        return relative;
-                    }
-                }
-            }
+            return resolved;
         }
         return NormalizePath(Uri.UnescapeDataString(uri));
     }
 
-    private static List<string> CandidateRoots(string path)
-    {
-        var full = Path.GetFullPath(path);
-        var resolved = ResolveSymlinks(full);
-        return string.Equals(full, resolved, StringComparison.Ordinal) ? [full] : [full, resolved];
-    }
-
-    private static string ResolveSymlinks(string fullPath)
-    {
-        var root = Path.GetPathRoot(fullPath);
-        if (string.IsNullOrEmpty(root)) return fullPath;
-        var current = root;
-        var segments = fullPath[root.Length..].Split(
-            [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
-            StringSplitOptions.RemoveEmptyEntries);
-        try
-        {
-            foreach (var segment in segments)
-            {
-                var next = Path.Combine(current, segment);
-                if (Directory.Exists(next))
-                {
-                    var target = new DirectoryInfo(next).ResolveLinkTarget(returnFinalTarget: true);
-                    current = target?.FullName ?? next;
-                }
-                else if (File.Exists(next))
-                {
-                    var target = new FileInfo(next).ResolveLinkTarget(returnFinalTarget: true);
-                    current = target?.FullName ?? next;
-                }
-                else
-                {
-                    current = next;
-                }
-            }
-        }
-        catch (IOException e)
-        {
-            throw new EngineException($"Could not resolve symbolic links in {fullPath}: {e.Message}", e);
-        }
-        return Path.GetFullPath(current);
-    }
-
-    internal static string NormalizePath(string path)
+    public static string NormalizePath(string path)
     {
         var normalized = path.Replace('\\', '/');
         var rooted = normalized.StartsWith('/');
@@ -335,22 +271,6 @@ public static partial class ScanInputs
         }
         var joined = string.Join('/', stack);
         return rooted ? "/" + joined : joined;
-    }
-
-    private static (string Text, InputFile Input) ReadInput(string path)
-    {
-        if (!File.Exists(path)) throw new EngineException($"Input file {path} does not exist.");
-        var bytes = File.ReadAllBytes(path);
-        string text;
-        try
-        {
-            text = new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(bytes);
-        }
-        catch (DecoderFallbackException e)
-        {
-            throw new EngineException($"{path}: input file is not valid UTF-8.", e);
-        }
-        return (text, new InputFile(Path.GetFileName(path), Convert.ToHexStringLower(SHA256.HashData(bytes))));
     }
 
     private static JsonDocument ParseJson(string text, string path)
