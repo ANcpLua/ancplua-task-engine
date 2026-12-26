@@ -18,7 +18,6 @@ using Fprog;
 
 namespace Ancplua.TaskEngine.Cli;
 
-/// <summary>What the CLI shell needs from the outside world; tests replace each part.</summary>
 public sealed record CliEnvironment(
     TextWriter Out, TextWriter Error, string CurrentDirectory, TimeProvider Time,
     Func<RepositoryRef, TimeSpan, IIssueStore> IssueStore, Func<string, string?> Variable, string ClaudePath = "claude")
@@ -28,7 +27,6 @@ public sealed record CliEnvironment(
         (repository, timeout) => new GhCliIssueStore(repository, timeout), Environment.GetEnvironmentVariable);
 }
 
-/// <summary>The imperative shell for <c>task-engine</c> (docs/task-engine-spec.md, "Commands").</summary>
 public static class CommandLine
 {
     public const int Success = CliArgs.Success;
@@ -141,8 +139,8 @@ public static class CommandLine
     {
         var (input, sarif, commit) = (args.Option("input"), args.Option("sarif"), args.Option("commit"));
         RequireAllowed(args, "repo", "state", "input", "sarif", "commit");
-        if (input.IsSome() == sarif.IsSome()) throw new UsageException("Give exactly one of --input FILE and --sarif FILE.");
-        if (input.IsSome() && commit.IsSome()) throw new UsageException("--commit applies to --sarif only; a scan report names its commit.");
+        if (input.IsSome == sarif.IsSome) throw new UsageException("Give exactly one of --input FILE and --sarif FILE.");
+        if (input.IsSome && commit.IsSome) throw new UsageException("--commit applies to --sarif only; a scan report names its commit.");
 
         var config = Unwrap(ConfigFiles.Load(c.Repo));
         var loaded = Unwrap(input switch
@@ -205,7 +203,7 @@ public static class CommandLine
         var (snapshot, resolve, apply, json) = (args.Option("remote-snapshot"), args.Flag("resolve"), args.Flag("apply"), args.Flag("json"));
         var timeout = UsageOr(CliArgs.ParseTimeout(args.Option("timeout")));
         RequireAllowed(args, "repo", "state", "remote-snapshot", "resolve", "apply", "json", "timeout");
-        if (apply && snapshot.IsSome()) throw new UsageException("--apply writes to GitHub; it cannot use --remote-snapshot.");
+        if (apply && snapshot.IsSome) throw new UsageException("--apply writes to GitHub; it cannot use --remote-snapshot.");
 
         var config = Unwrap(ConfigFiles.Load(c.Repo));
         var state = c.WriterState(config);
@@ -262,7 +260,7 @@ public static class CommandLine
         {
             var (adoptOpt, abandon) = (args.Option("adopt"), args.Flag("abandon"));
             RequireAllowed(args, "repo", "state", "adopt", "abandon");
-            if (adoptOpt.IsSome() == abandon) throw new UsageException("Give exactly one of --adopt ISSUE and --abandon.");
+            if (adoptOpt.IsSome == abandon) throw new UsageException("Give exactly one of --adopt ISSUE and --abandon.");
             var issueNumber = UsageOr(CliArgs.ParseOptionalLong(adoptOpt, "--adopt must be a positive issue number.", requirePositive: true));
 
             var state = c.WriterState(Unwrap(ConfigFiles.Load(c.Repo)));

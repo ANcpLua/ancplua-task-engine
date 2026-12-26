@@ -8,37 +8,21 @@ using Fprog;
 
 namespace Ancplua.TaskEngine.Import;
 
-/// <summary>Filesystem and JSON adapter for reading scan reports and SARIF 2.1.0 files.</summary>
 public static class ScanInputFiles
 {
     public static Result<LoadedScan, string> ReadScanReport(string path) =>
-        ReadInput(path) switch
-        {
-            Error<string> error => new Error<string>(error.Reason),
-            Ok<(string Text, InputFile Input)> read => EngineJson.DeserializeScanReport(read.Value.Text, path) switch
-            {
-                Error<string> error => new Error<string>(error.Reason),
-                Ok<ScanReport> report => ScanInputs.ValidateScanReport(report.Value, read.Value.Input, path),
-            },
-        };
+        ReadInput(path)
+            .Bind(read => EngineJson.DeserializeScanReport(read.Text, path)
+                .Bind(report => ScanInputs.ValidateScanReport(report, read.Input, path)));
 
     public static Result<LoadedScan, string> ReadSarif(string path, string? commitOverride, string? repositoryRoot = null) =>
-        ReadInput(path) switch
-        {
-            Error<string> error => new Error<string>(error.Reason),
-            Ok<(string Text, InputFile Input)> read => EngineJson.ParseTree(read.Value.Text, path) switch
-            {
-                Error<string> error => new Error<string>(error.Reason),
-                Ok<CanonicalValue> tree => ResolveFileUris(ScanInputs.SarifArtifactUris(tree.Value), repositoryRoot) switch
-                {
-                    Error<string> error => new Error<string>(error.Reason),
-                    Ok<ImmutableDictionary<string, string>> resolved => ScanInputs.MapSarif(
-                        tree.Value, read.Value.Input, path,
+        ReadInput(path)
+            .Bind(read => EngineJson.ParseTree(read.Text, path)
+                .Bind(tree => ResolveFileUris(ScanInputs.SarifArtifactUris(tree), repositoryRoot)
+                    .Bind(resolved => ScanInputs.MapSarif(
+                        tree, read.Input, path,
                         commitOverride is not null ? new Some<string>(commitOverride) : new None(),
-                        resolved.Value),
-                },
-            },
-        };
+                        resolved))));
 
     private static Result<(string Text, InputFile Input), string> ReadInput(string path)
     {

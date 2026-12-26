@@ -9,7 +9,6 @@ public static class StateFiles
 {
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
 
-    /// <summary>Writes a temporary file next to the target, flushes it to disk, then renames it into place.</summary>
     public static void WriteAtomic(string path, string content)
     {
         var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
@@ -34,12 +33,6 @@ public static class StateFiles
     }
 }
 
-/// <summary>
-/// Local state (docs/task-engine-spec.md, "Local state"). Scans and jobs live in the clone
-/// (<c>.taskengine/state/</c>, ignored by Git). The journal and the writer lock live once per
-/// repository in the user's state directory, so two clones on one machine share one lock and one
-/// journal. <c>--state DIR</c> puts everything in DIR, which isolates a test or a demonstration.
-/// </summary>
 public sealed class StateStore(string directory, string writerDirectory)
 {
     public const string DefaultRelativePath = ".taskengine/state";
@@ -58,8 +51,6 @@ public sealed class StateStore(string directory, string writerDirectory)
 
     private string LatestPath => Path.Combine(Directory, "latest.json");
 
-    /// <param name="repository">Needed for the journal and lock location; commands that never write may pass null.</param>
-    /// <param name="variable">Reads XDG_STATE_HOME and HOME.</param>
     public static StateStore For(string repositoryRoot, string? overrideDirectory, RepositoryRef? repository, Func<string, string?> variable)
     {
         if (overrideDirectory is not null)
@@ -88,11 +79,8 @@ public sealed class StateStore(string directory, string writerDirectory)
         {
             return new Error<string>($"No scan in {Directory}. Run `task-engine scan --input FILE` first.");
         }
-        return EngineJson.Deserialize<LatestPointer>(File.ReadAllText(LatestPath), LatestPath) switch
-        {
-            Error<string> error => new Error<string>(error.Reason),
-            Ok<LatestPointer> pointer => LoadScanFile(Path.Combine(ScansDirectory, $"{pointer.Value.RunKey}.json"), pointer.Value.RunKey),
-        };
+        return EngineJson.Deserialize<LatestPointer>(File.ReadAllText(LatestPath), LatestPath)
+            .Bind(pointer => LoadScanFile(Path.Combine(ScansDirectory, $"{pointer.RunKey}.json"), pointer.RunKey));
     }
 
     private Result<ScanResult, string> LoadScanFile(string path, string runKey)
@@ -101,13 +89,10 @@ public sealed class StateStore(string directory, string writerDirectory)
         {
             return new Error<string>($"{LatestPath} points at {runKey}, but {path} is missing.");
         }
-        return EngineJson.DeserializeScanResult(File.ReadAllText(path), path) switch
-        {
-            Error<string> error => new Error<string>(error.Reason),
-            Ok<ScanResult> ok when ok.Value.SchemaVersion != ScanResult.CurrentSchemaVersion =>
-                new Error<string>($"{path}: stored scan version {ok.Value.SchemaVersion} is not supported; run the scan again."),
-            Ok<ScanResult> ok => new Ok<ScanResult>(ok.Value),
-        };
+        return EngineJson.DeserializeScanResult(File.ReadAllText(path), path)
+            .Bind<ScanResult>(scan => scan.SchemaVersion != ScanResult.CurrentSchemaVersion
+                ? new Error<string>($"{path}: stored scan version {scan.SchemaVersion} is not supported; run the scan again.")
+                : new Ok<ScanResult>(scan));
     }
 
     private sealed record LatestPointer(string RunKey);

@@ -7,7 +7,6 @@ using Fprog;
 
 namespace Ancplua.TaskEngine.Core.Rendering;
 
-/// <summary>Renders a task as the full prompt and as an export envelope.</summary>
 public static class TaskRenderer
 {
     public static string Prompt(ScanResult scan, TaskRecord task)
@@ -27,7 +26,6 @@ public static class TaskRenderer
             + "- Report the exact commands you ran and their results.\n";
     }
 
-    /// <summary>The managed section of the task's GitHub issue: the same evidence and criteria as the prompt.</summary>
     public static string IssueSection(ScanResult scan, TaskRecord task) =>
         RenderSummary(scan, task, neutralizeComments: true)
         + RenderFindings(task, neutralizeComments: true)
@@ -94,7 +92,6 @@ public static class TaskRenderer
         return text.Append('\n').ToString();
     }
 
-    /// <summary>In an issue body, scanner text must not contain an HTML comment opener: it could fake or close the engine's markers.</summary>
     private static string Neutralize(string text, bool neutralize) =>
         neutralize ? text.Replace("<!--", "<!​--", StringComparison.Ordinal) : text;
 }

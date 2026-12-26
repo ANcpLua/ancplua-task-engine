@@ -8,14 +8,12 @@ using Fprog;
 
 namespace Ancplua.TaskEngine.Core.Import;
 
-/// <summary>A scan report and the input files it came from.</summary>
 public sealed class LoadedScan(ScanReport report, ImmutableArray<InputFile> inputs)
 {
     public ScanReport Report { get; } = report;
     public ImmutableArray<InputFile> Inputs { get; } = inputs;
 }
 
-/// <summary>Pure validation, SARIF 2.1.0 mapping from <see cref="CanonicalValue"/> and path normalization.</summary>
 public static partial class ScanInputs
 {
     [GeneratedRegex("^[0-9a-f]{40}$", RegexOptions.CultureInvariant)]
@@ -34,14 +32,9 @@ public static partial class ScanInputs
         {
             return new Error<string>($"{source}: kind must be \"{ScanReport.KindName}\", not \"{report.Kind}\".");
         }
-        return Validate(report, source) switch
-        {
-            Ok<ScanReport> ok => new Ok<LoadedScan>(new LoadedScan(ok.Value, [input])),
-            Error<string> error => new Error<string>(error.Reason),
-        };
+        return Validate(report, source).Map(ok => new LoadedScan(ok, [input]));
     }
 
-    /// <summary>Every distinct artifact URI in a parsed SARIF tree so the shell can resolve file:// symlinks up front.</summary>
     public static ImmutableArray<string> SarifArtifactUris(CanonicalValue root)
     {
         var uris = ImmutableArray.CreateBuilder<string>();
@@ -51,15 +44,9 @@ public static partial class ScanInputs
             foreach (var result in run.Arr("results"))
             {
                 if (result.Arr("locations") is not [var first, ..]) continue;
-                var uri = first.PropObj("physicalLocation") switch
-                {
-                    Some<CanonicalObject> p => p.Value.PropObj("artifactLocation") switch
-                    {
-                        Some<CanonicalObject> a => a.Value.Str("uri"),
-                        None => new None(),
-                    },
-                    None => new None(),
-                };
+                var uri = first.PropObj("physicalLocation")
+                    .Bind(static p => p.PropObj("artifactLocation"))
+                    .Bind(static a => a.Str("uri"));
                 switch (uri)
                 {
                     case Some<string> s when seen.Add(s.Value):
@@ -98,24 +85,18 @@ public static partial class ScanInputs
 
         foreach (var run in runs)
         {
-            Option<ToolRef> runToolOpt = run.PropObj("tool") switch
-            {
-                Some<CanonicalObject> t => t.Value.PropObj("driver") switch
-                {
-                    Some<CanonicalObject> d => new Some<ToolRef>(new ToolRef(
-                        NonEmpty(d.Value.Str("name")).Or("unknown"),
-                        NonEmpty(d.Value.Str("semanticVersion")).Or(NonEmpty(d.Value.Str("version")).Or("unknown")))),
-                    None => new None(),
-                },
-                None => new None(),
-            };
+            var runToolOpt = run.PropObj("tool")
+                .Bind(static t => t.PropObj("driver"))
+                .Map(static d => new ToolRef(
+                    NonEmpty(d.Str("name")).Or("unknown"),
+                    NonEmpty(d.Str("semanticVersion")).Or(NonEmpty(d.Str("version")).Or("unknown"))));
             switch (MergeRunTool(tool, runToolOpt, source))
             {
                 case Ok<ToolRef> okTool:
                     tool = new Some<ToolRef>(okTool.Value);
                     break;
                 case Error<string> error:
-                    return new Error<string>(error.Reason);
+                    return error;
             }
 
             var provenanceCommit = run.Arr("versionControlProvenance") is [var firstProv, ..]
@@ -127,7 +108,7 @@ public static partial class ScanInputs
                     commit = okCommit.Value;
                     break;
                 case Error<string> error:
-                    return new Error<string>(error.Reason);
+                    return error;
             }
 
             foreach (var invocation in run.Arr("invocations"))
@@ -152,7 +133,7 @@ public static partial class ScanInputs
                         findings.Add(ok.Value);
                         break;
                     case Error<string> error:
-                        return new Error<string>(error.Reason);
+                        return error;
                 }
             }
         }
@@ -162,11 +143,8 @@ public static partial class ScanInputs
             (None, Some<ToolRef>) or (None, None) => new Error<string>($"{source}: no commit in versionControlProvenance; pass --commit SHA."),
             (Some<string>, None) => new Error<string>($"{source}: not a SARIF log with runs."),
             (Some<string> someCommit, Some<ToolRef> someTool) =>
-                Validate(new ScanReport(1, ScanReport.KindName, someTool.Value, someCommit.Value.ToLowerInvariant(), complete, findings.ToImmutable()), source) switch
-                {
-                    Ok<ScanReport> ok => new Ok<LoadedScan>(new LoadedScan(ok.Value, [input])),
-                    Error<string> error => new Error<string>(error.Reason),
-                },
+                Validate(new ScanReport(1, ScanReport.KindName, someTool.Value, someCommit.Value.ToLowerInvariant(), complete, findings.ToImmutable()), source)
+                    .Map(ok => new LoadedScan(ok, [input])),
         };
     }
 
@@ -192,7 +170,7 @@ public static partial class ScanInputs
             if (f is null) return new Error<string>($"{where}: finding must not be null.");
             if (string.IsNullOrWhiteSpace(f.RuleId)) return new Error<string>($"{where}: ruleId is empty.");
             if (f.RuleId.Length > 200) return new Error<string>($"{where}: ruleId exceeds 200 characters.");
-            if (f.DefectKind.IsSome()
+            if (f.DefectKind.IsSome
                 && (string.IsNullOrWhiteSpace(f.DefectKind.Or("")) || f.DefectKind.Or("").Length > 200))
             {
                 return new Error<string>($"{where}: defectKind must be 1..200 non-whitespace characters.");
@@ -273,53 +251,35 @@ public static partial class ScanInputs
     private static bool HasErrorNotification(CanonicalValue invocation, string prop) =>
         invocation.Arr(prop).Any(n => n.Str("level").Or("") == "error");
 
-    /// <summary>SARIF 2.1.0 §3.27.23: a suppression whose status is absent or "accepted" suppresses the result.</summary>
     private static bool IsSuppressed(CanonicalValue result) =>
         result.Arr("suppressions").Any(s => s.IsObject() && s.Str("status").Or("accepted") == "accepted");
 
     private static Result<Finding, string> ToFinding(
         CanonicalValue result, string source, ImmutableDictionary<string, string> resolvedFileUris) =>
-        result.ReadStr("ruleId", source) switch
-        {
-            Error<string> error => new Error<string>(error.Reason),
-            Ok<Option<string>> direct => direct.Value switch
-            {
-                Some<string> ruleId => ToFindingWithRule(result, ruleId.Value, source, resolvedFileUris),
-                None => result.PropObj("rule") switch
-                {
-                    None => new Error<string>($"{source}: a result has no ruleId."),
-                    Some<CanonicalObject> rule => rule.Value.ReadStr("id", source) switch
-                    {
-                        Error<string> error => new Error<string>(error.Reason),
-                        Ok<Option<string>> nested => nested.Value switch
-                        {
-                            Some<string> ruleId => ToFindingWithRule(result, ruleId.Value, source, resolvedFileUris),
-                            None => new Error<string>($"{source}: a result has no ruleId."),
-                        },
-                    },
-                },
-            },
-        };
+        ReadRuleId(result, source)
+            .Bind(ruleId => ReadMessage(result, source)
+                .Bind(message => ToFindingWithMessage(result, ruleId, message.Or(ruleId), source, resolvedFileUris)));
 
-    private static Result<Finding, string> ToFindingWithRule(
-        CanonicalValue result, string ruleId, string source, ImmutableDictionary<string, string> resolvedFileUris)
-    {
-        var messageResult = result.PropObj("message") switch
+    private static Result<string, string> ReadRuleId(CanonicalValue result, string source) =>
+        result.ReadStr("ruleId", source).Bind(direct => direct switch
+        {
+            Some<string> ruleId => new Ok<string>(ruleId.Value),
+            None => result.PropObj("rule")
+                .OkOr($"{source}: a result has no ruleId.")
+                .Bind(rule => rule.ReadStr("id", source)
+                    .Bind(nested => nested.OkOr($"{source}: a result has no ruleId."))),
+        });
+
+    private static Result<Option<string>, string> ReadMessage(CanonicalValue result, string source) =>
+        result.PropObj("message") switch
         {
             Some<CanonicalObject> m => m.Value.ReadStr("text", source),
             None => new Ok<Option<string>>(new None()),
         };
-        return messageResult switch
-        {
-            Error<string> messageError => new Error<string>(messageError.Reason),
-            Ok<Option<string>> okMessage => ToFindingWithMessage(result, ruleId, okMessage.Value.Or(ruleId), source, resolvedFileUris),
-        };
-    }
 
     private static Result<Finding, string> ToFindingWithMessage(
         CanonicalValue result, string ruleId, string message, string source, ImmutableDictionary<string, string> resolvedFileUris)
     {
-
         var severity = result.Str("level").Or("warning") switch
         {
             "error" => Severity.Error,
@@ -339,28 +299,13 @@ public static partial class ScanInputs
             }
             : new None();
 
-        return first.PropObj("physicalLocation") switch
-        {
-            None => new Error<string>($"{source}: result for {ruleId} has no physical location; the engine needs a file and line."),
-            Some<CanonicalObject> phys => phys.Value.PropObj("artifactLocation") switch
-            {
-                None => new Error<string>($"{source}: result for {ruleId} has no physical location; the engine needs a file and line."),
-                Some<CanonicalObject> art => art.Value.ReadStr("uri", source) switch
-                {
-                    Error<string> error => new Error<string>(error.Reason),
-                    Ok<Option<string>> uriOpt => uriOpt.Value switch
-                    {
-                        None => new Error<string>($"{source}: result for {ruleId} has no artifact URI."),
-                        Some<string> uri => ParseRegion(phys.Value.Prop("region").Or(CanonicalNull.Instance), source) switch
-                        {
-                            Error<string> error => new Error<string>(error.Reason),
-                            Ok<(Option<int> SL, Option<int> SC, Option<int> EL, Option<int> EC)> r =>
-                                BuildSarifFinding(result, ruleId, severity, message, uri.Value, anchor, r.Value, resolvedFileUris, source),
-                        },
-                    },
-                },
-            },
-        };
+        return first.PropObj("physicalLocation")
+            .Bind(static phys => phys.PropObj("artifactLocation").Map(art => (Phys: phys, Art: art)))
+            .OkOr($"{source}: result for {ruleId} has no physical location; the engine needs a file and line.")
+            .Bind(loc => loc.Art.ReadStr("uri", source)
+                .Bind(uriOpt => uriOpt.OkOr($"{source}: result for {ruleId} has no artifact URI."))
+                .Bind(uri => ParseRegion(loc.Phys.Prop("region").Or(CanonicalNull.Instance), source)
+                    .Bind(region => BuildSarifFinding(result, ruleId, severity, message, uri, anchor, region, resolvedFileUris, source))));
     }
 
     private static Result<Finding, string> BuildSarifFinding(
@@ -384,31 +329,15 @@ public static partial class ScanInputs
             Some<CanonicalObject> fp => FormatFingerprints(fp.Value.Properties, source),
             None => new Ok<Option<string>>(new None()),
         };
-        return fingerprintResult switch
-        {
-            Error<string> error => new Error<string>(error.Reason),
-            Ok<Option<string>> fp => new Ok<Finding>(new Finding(ruleId, severity, message, location, new None(), anchor, fp.Value, new None())),
-        };
+        return fingerprintResult.Map(fp => new Finding(ruleId, severity, message, location, new None(), anchor, fp, new None()));
     }
 
     private static Result<(Option<int>, Option<int>, Option<int>, Option<int>), string> ParseRegion(CanonicalValue region, string source) =>
-        OptionalInt(region, "startLine", source) switch
-        {
-            Error<string> error => new Error<string>(error.Reason),
-            Ok<Option<int>> sl => OptionalInt(region, "startColumn", source) switch
-            {
-                Error<string> error => new Error<string>(error.Reason),
-                Ok<Option<int>> sc => OptionalInt(region, "endLine", source) switch
-                {
-                    Error<string> error => new Error<string>(error.Reason),
-                    Ok<Option<int>> el => OptionalInt(region, "endColumn", source) switch
-                    {
-                        Error<string> error => new Error<string>(error.Reason),
-                        Ok<Option<int>> ec => new Ok<(Option<int>, Option<int>, Option<int>, Option<int>)>((sl.Value, sc.Value, el.Value, ec.Value)),
-                    },
-                },
-            },
-        };
+        OptionalInt(region, "startLine", source)
+            .Bind(sl => OptionalInt(region, "startColumn", source)
+                .Bind(sc => OptionalInt(region, "endLine", source)
+                    .Bind(el => OptionalInt(region, "endColumn", source)
+                        .Map(ec => (sl, sc, el, ec)))));
 
     private static Result<Option<int>, string> OptionalInt(CanonicalValue region, string name, string source) =>
         region.Prop(name) switch

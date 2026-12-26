@@ -4,7 +4,6 @@ using Fprog;
 
 namespace Ancplua.TaskEngine.Core.Cli;
 
-/// <summary>Pure, immutable strict command-line parser for <c>task-engine</c>.</summary>
 public sealed class CliArgs(
     string command,
     ImmutableArray<string> positional,
@@ -29,11 +28,7 @@ public sealed class CliArgs(
 
     public bool Flag(string name) => Flags.Contains(name);
 
-    public Result<string, string> RequiredOption(string name) => Option(name) switch
-    {
-        Some<string> value => new Ok<string>(value.Value),
-        None => new Error<string>($"--{name} is required."),
-    };
+    public Result<string, string> RequiredOption(string name) => Option(name).OkOr($"--{name} is required.");
 
     public Option<string> CheckAllowed(params string[] allowed)
     {

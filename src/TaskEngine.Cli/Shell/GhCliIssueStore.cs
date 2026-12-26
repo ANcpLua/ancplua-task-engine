@@ -9,10 +9,6 @@ using Fprog;
 
 namespace Ancplua.TaskEngine.GitHub;
 
-/// <summary>
-/// GitHub through the <c>gh</c> CLI, which also owns authentication. A 4xx answer means GitHub refused
-/// and nothing changed; a 5xx answer, a timeout or a lost connection leaves a write ambiguous.
-/// </summary>
 public sealed partial class GhCliIssueStore(RepositoryRef repository, TimeSpan timeout, string ghPath = "gh") : IIssueStore
 {
     [GeneratedRegex(@"HTTP (?<status>\d{3})")]
@@ -22,8 +18,8 @@ public sealed partial class GhCliIssueStore(RepositoryRef repository, TimeSpan t
 
     public async Task<ImmutableArray<RemoteIssue>> ListAsync(CancellationToken cancellationToken)
     {
-        // Oldest first: an issue created while the pages are read lands on the last page instead of
-        // shifting every page and hiding one issue between two pages.
+        // GitHub REST issue pagination uses page numbers (https://docs.github.com/en/rest/issues/issues);
+        // ascending creation order stops new issues from shifting earlier pages. Remove if cursor pagination replaces page numbers.
         var output = await RunReadAsync(["api", "--paginate", "--slurp", $"{IssuesPath}?state=all&per_page=100&sort=created&direction=asc"], cancellationToken);
         return IssueJson.ParseList(output, $"gh api {IssuesPath}") switch
         {
@@ -72,7 +68,6 @@ public sealed partial class GhCliIssueStore(RepositoryRef repository, TimeSpan t
         };
     }
 
-    /// <summary>Reads the repository's numeric id, for <c>task-engine init</c>.</summary>
     public static async Task<long> RepositoryIdAsync(string host, string owner, string name, TimeSpan timeout, CancellationToken cancellationToken, string ghPath = "gh")
     {
         var result = await RunAsync(ghPath, ["api", "--hostname", host, $"repos/{owner}/{name}", "--jq", ".id"], null, timeout, cancellationToken);
@@ -84,7 +79,6 @@ public sealed partial class GhCliIssueStore(RepositoryRef repository, TimeSpan t
         return id;
     }
 
-    /// <summary>Every call names the configured host, so GH_HOST or gh's default host never redirects it.</summary>
     private IReadOnlyList<string> OnHost(IReadOnlyList<string> arguments) => [arguments[0], "--hostname", repository.Host, .. arguments.Skip(1)];
 
     private async Task<string> RunReadAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken)
@@ -141,7 +135,6 @@ public sealed partial class GhCliIssueStore(RepositoryRef repository, TimeSpan t
         var stdout = process.StandardOutput.ReadToEndAsync(cancellationToken);
         var stderr = process.StandardError.ReadToEndAsync(cancellationToken);
 
-        // The deadline covers sending the request body too: a gh that never reads must not hang the sync.
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(timeout);
         try
@@ -155,7 +148,7 @@ public sealed partial class GhCliIssueStore(RepositoryRef repository, TimeSpan t
                 }
                 catch (IOException)
                 {
-                    // gh exited without reading everything; its exit code and stderr say why.
+                    // Writing to StandardInput throws IOException (broken pipe) when gh exits early (https://learn.microsoft.com/en-us/dotnet/api/system.diagnostics.process.standardinput); exit code and stderr carry the error.
                 }
             }
             try
@@ -164,7 +157,7 @@ public sealed partial class GhCliIssueStore(RepositoryRef repository, TimeSpan t
             }
             catch (IOException)
             {
-                // Same as above: the pipe is already closed by gh.
+                // Same broken pipe from StandardInput if gh already closed stdin before EOF.
             }
             await process.WaitForExitAsync(deadline.Token);
         }

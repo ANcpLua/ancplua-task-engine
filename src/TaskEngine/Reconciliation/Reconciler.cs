@@ -13,22 +13,14 @@ namespace Ancplua.TaskEngine.Core.Reconciliation;
 
 public sealed record PlanOptions(bool Resolve = false);
 
-/// <summary>
-/// Compares the desired tasks with the observed issues and the journal and decides, per task, what to
-/// do. Pure: no I/O, the same inputs give the same plan (docs/architecture.md, "Reconciliation").
-/// </summary>
 public static class Reconciler
 {
     public const string DismissedLabel = "task-engine:dismissed";
 
-    /// <summary>How an issue relates to a task it names.</summary>
     private enum Link
     {
-        /// <summary>Exactly one marker line, for this task.</summary>
         Managed,
-        /// <summary>Marker lines for several tasks in one body, e.g. a person pasted another issue's text.</summary>
         SeveralMarkers,
-        /// <summary>No marker line, but the task's "Task id" row: a person removed or broke the marker.</summary>
         MarkerRemoved,
     }
 
@@ -66,7 +58,6 @@ public static class Reconciler
         return new Plan(scan.Run.RunKey, scan.Run.Complete, operations.ToImmutable());
     }
 
-    /// <summary>Everything the engine checks before a write: body, state, state reason and labels.</summary>
     public static string Snapshot(RemoteIssue issue)
     {
         var labels = string.Join("\n", issue.Labels.Order(StringComparer.Ordinal));
@@ -77,7 +68,6 @@ public static class Reconciler
     public static bool IsDismissed(RemoteIssue issue) =>
         issue.StateReason.Or("") == "not_planned" || issue.Labels.Contains(DismissedLabel, StringComparer.Ordinal);
 
-    /// <summary>Pure pre-write guard check used by the shell before sending a GitHub issue update.</summary>
     public static Option<ApplyResult> CheckBeforeWrite(PlanOperation operation, RemoteIssue current, string expectedSnapshot)
     {
         var num = current.Number.ToString(CultureInfo.InvariantCulture);
@@ -94,7 +84,6 @@ public static class Reconciler
         return new None();
     }
 
-    /// <summary>The issue GitHub answered with must carry the task's marker, or the write went wrong.</summary>
     public static ApplyResult VerifyWrittenIssue(PlanOperation operation, RemoteIssue issue, string successMessage)
     {
         var intact = IssueBody.Parse(issue.Body) switch
@@ -232,11 +221,7 @@ public static class Reconciler
             return ops.ToImmutable();
         }
 
-        var maybeSection = primary.Marker switch
-        {
-            Some<IssueMarker> m => m.Value.Section,
-            None => new None(),
-        };
+        var maybeSection = primary.Marker.Bind(static m => m.Section);
         ops.Add(maybeSection switch
         {
             Some<ManagedSection> s when s.Value.Intact => PlanExistingIssue(config, journal, task, issue, issueNum, s.Value, section),
@@ -257,9 +242,6 @@ public static class Reconciler
     {
         var key = task.ReadableKey;
         var bodyText = issue.Body.Or("");
-
-        // The section shows more than the evidence (commit, scan state, criteria), so it is refreshed
-        // whenever what it would show differs from what it shows.
         var stale = current.ContentHash != IssueBody.SectionHash(section);
         var refreshed = stale
             ? IssueBody.ReplaceSection(bodyText, task.EvidenceHash, section).Or(bodyText)
@@ -291,9 +273,6 @@ public static class Reconciler
         ImmutableSortedDictionary<long, ImmutableArray<JournalEntry>> pendingReopens)
     {
         var ops = ImmutableArray.CreateBuilder<PlanOperation>();
-
-        // Only this scanner's issues are this scan's business; an issue whose markers are unclear is
-        // reported only when this task already carries this scanner's marker.
         var ours = linked.Where(l => l.Link == Link.Managed && l.Marker switch
         {
             Some<IssueMarker> m => m.Value.Tool == tool,

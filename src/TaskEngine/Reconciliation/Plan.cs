@@ -4,7 +4,6 @@ using Fprog;
 
 namespace Ancplua.TaskEngine.Core.Reconciliation;
 
-/// <summary>One decision of the reconciler for one task (docs/architecture.md, "Reconciliation").</summary>
 public closed class PlanOperation(string taskId, string readableKey, string reason)
 {
     public string TaskId { get; } = taskId;
@@ -12,7 +11,6 @@ public closed class PlanOperation(string taskId, string readableKey, string reas
     public string Reason { get; } = reason;
 }
 
-/// <summary>No issue exists and no create is pending: create it, once.</summary>
 public sealed class CreateIssue(
     string taskId,
     string readableKey,
@@ -27,7 +25,6 @@ public sealed class CreateIssue(
     public ImmutableArray<string> Labels { get; } = labels;
 }
 
-/// <summary>Replace the managed section; <paramref name="expectedSnapshot"/> guards against any change to the issue since the plan.</summary>
 public sealed class UpdateIssue(
     string taskId,
     string readableKey,
@@ -56,7 +53,6 @@ public sealed class ReopenIssue(
     public string ExpectedSnapshot { get; } = expectedSnapshot;
 }
 
-/// <summary>Close as completed. Planned only for a complete scan and with <c>--resolve</c>.</summary>
 public sealed class ResolveIssue(
     string taskId,
     string readableKey,
@@ -71,7 +67,6 @@ public sealed class ResolveIssue(
     public string ExpectedSnapshot { get; } = expectedSnapshot;
 }
 
-/// <summary>A pending create or reopen whose effect is observed on GitHub: record it in the journal, no remote write.</summary>
 public sealed class AdoptIssue(
     string taskId,
     string readableKey,
@@ -92,21 +87,18 @@ public sealed class NoChange(string taskId, string readableKey, string reason, O
     public Option<long> Number { get; } = number;
 }
 
-/// <summary>Something a person should look at; the engine writes nothing for this task.</summary>
 public sealed class ReportOnly(string taskId, string readableKey, string reason, Option<long> number)
     : PlanOperation(taskId, readableKey, reason)
 {
     public Option<long> Number { get; } = number;
 }
 
-/// <summary>The engine cannot decide safely: duplicate markers or a person's edit to the managed section.</summary>
 public sealed class Conflict(string taskId, string readableKey, string reason, ImmutableArray<long> numbers)
     : PlanOperation(taskId, readableKey, reason)
 {
     public ImmutableArray<long> Numbers { get; } = numbers;
 }
 
-/// <summary>A create whose outcome is unknown and whose issue was not found: a person resolves it.</summary>
 public sealed class Blocked(string taskId, string readableKey, string reason, string opId)
     : PlanOperation(taskId, readableKey, reason)
 {

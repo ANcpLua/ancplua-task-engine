@@ -8,7 +8,6 @@ using Fprog;
 
 namespace Ancplua.TaskEngine.Core.Discovery;
 
-/// <summary>Turns a scan report into tasks with stable identities (docs/architecture.md, "Identity").</summary>
 public static class TaskBuilder
 {
     public static readonly ImmutableArray<string> DefaultAcceptanceCriteria =
@@ -36,32 +35,24 @@ public static class TaskBuilder
             switch (BuildTask(repository, config, report.Tool.Name, group.Key.RuleId, group.Key.DefectKind, group.Key.ScopeKey, group.Select(n => n.Finding)))
             {
                 case Ok<TaskRecord> ok: builtTasks.Add(ok.Value); break;
-                case Error<string> error: return new Error<string>(error.Reason);
+                case Error<string> error: return error;
             }
         }
         var tasks = builtTasks.ToImmutable().OrderBy(t => t.TaskId, StringComparer.Ordinal).ToImmutableArray();
         var inputs = scan.Inputs.OrderBy(i => i.Name, StringComparer.Ordinal).ThenBy(i => i.Sha256, StringComparer.Ordinal).ToImmutableArray();
 
-        return Identity.Inputs(inputs) switch
-        {
-            Error<string> e => new Error<string>(e.Reason),
-            Ok<string> inputsHash => config.Hash() switch
-            {
-                Error<string> e => new Error<string>(e.Reason),
-                Ok<string> configHash => Identity.Run(repository.StableId, report.Commit, inputsHash.Value, report.Tool.ToString(), configHash.Value) switch
-                {
-                    Error<string> e => new Error<string>(e.Reason),
-                    Ok<string> runKey => new Ok<ScanResult>(new ScanResult(
-                        ScanResult.CurrentSchemaVersion, repository, report.Commit, new RunInfo(runKey.Value, report.Complete, report.Tool, inputs), tasks)),
-                },
-            },
-        };
+        return Identity.Inputs(inputs)
+            .Bind(inputsHash => config.Hash()
+                .Bind(configHash => Identity.Run(repository.StableId, report.Commit, inputsHash, report.Tool.ToString(), configHash))
+                .Map(runKey => new ScanResult(
+                    ScanResult.CurrentSchemaVersion, repository, report.Commit,
+                    new RunInfo(runKey, report.Complete, report.Tool, inputs), tasks)));
     }
 
     private static (NormalizedFinding Finding, string ScopeKey) Normalize(Finding finding, EngineConfig config)
     {
         var path = ScanInputs.NormalizePath(finding.Location.Path);
-        var ruleDefectKind = config.RuleFor(finding.RuleId) switch { Some<RuleConfig> r => r.Value.DefectKind, None => new None() };
+        var ruleDefectKind = config.RuleFor(finding.RuleId).Bind(static r => r.DefectKind);
         var defectKind = finding.DefectKind.Or(ruleDefectKind.Or(finding.RuleId));
         var scopeKey = finding.ScopeKey.Or(config.Grouping == EngineConfig.GroupByFile ? path : "");
         return (new NormalizedFinding("", finding.RuleId, defectKind, finding.Severity, NormalizeText(finding.Message),
@@ -77,8 +68,8 @@ public static class TaskBuilder
             .ThenBy(f => f.Location.StartLine).ThenBy(f => f.Location.StartColumn.Or(0))
             .ThenBy(f => f.Location.EndLine.Or(0)).ThenBy(f => f.Location.EndColumn.Or(0))
             .ThenBy(f => f.Severity).ThenBy(f => f.Message, StringComparer.Ordinal)
-            .ThenBy(f => f.Anchor.IsSome()).ThenBy(f => f.Anchor.Or(""), StringComparer.Ordinal)
-            .ThenBy(f => f.Fingerprint.IsSome()).ThenBy(f => f.Fingerprint.Or(""), StringComparer.Ordinal)
+            .ThenBy(f => f.Anchor.IsSome).ThenBy(f => f.Anchor.Or(""), StringComparer.Ordinal)
+            .ThenBy(f => f.Fingerprint.IsSome).ThenBy(f => f.Fingerprint.Or(""), StringComparer.Ordinal)
             .ToImmutableArray();
 
         var occurrences = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -87,7 +78,7 @@ public static class TaskBuilder
         {
             switch (Identity.Finding(f.RuleId, f.DefectKind, f.Location.Path, f.Anchor, f.Fingerprint, f.Message, f.Location.StartLine, f.Location.StartColumn, 0))
             {
-                case Error<string> e: return new Error<string>(e.Reason);
+                case Error<string> e: return e;
                 case Ok<string> baseId:
                     var occurrence = occurrences.GetValueOrDefault(baseId.Value);
                     occurrences[baseId.Value] = occurrence + 1;
@@ -100,7 +91,7 @@ public static class TaskBuilder
                         switch (Identity.Finding(f.RuleId, f.DefectKind, f.Location.Path, f.Anchor, f.Fingerprint, f.Message, f.Location.StartLine, f.Location.StartColumn, occurrence))
                         {
                             case Ok<string> okId: findingsBuilder.Add(f with { FindingId = okId.Value }); break;
-                            case Error<string> e: return new Error<string>(e.Reason);
+                            case Error<string> e: return e;
                         }
                     }
                     break;
@@ -117,23 +108,17 @@ public static class TaskBuilder
             .ToImmutableArray();
 
         var rule = config.RuleFor(ruleId);
-        var readableKey = defectKind == ruleId ? $"{repository.Name}/{ruleId}" : $"{repository.Name}/{ruleId}/{defectKind}";
-        if (scopeKey.Length > 0) readableKey += $"/{scopeKey}";
+        var baseKey = defectKind == ruleId ? $"{repository.Name}/{ruleId}" : $"{repository.Name}/{ruleId}/{defectKind}";
+        var readableKey = scopeKey.Length > 0 ? $"{baseKey}/{scopeKey}" : baseKey;
 
-        var title = (rule switch { Some<RuleConfig> r => r.Value.Title, None => new None() }).Or(DefaultTitle(ruleId, defectKind, findings));
-        var configuredCriteria = (rule switch { Some<RuleConfig> r => r.Value.AcceptanceCriteria, None => new None() }).Or([]);
+        var title = rule.Bind(static r => r.Title).Or(DefaultTitle(ruleId, defectKind, findings));
+        var configuredCriteria = rule.Bind(static r => r.AcceptanceCriteria).Or([]);
         var criteria = configuredCriteria.IsEmpty ? DefaultAcceptanceCriteria : configuredCriteria;
 
-        return Identity.Evidence(evidenceEntries) switch
-        {
-            Error<string> e => new Error<string>(e.Reason),
-            Ok<string> evidence => Identity.Task(repository.StableId, scanner, ruleId, defectKind, scopeKey) switch
-            {
-                Error<string> e => new Error<string>(e.Reason),
-                Ok<string> taskId => new Ok<TaskRecord>(new TaskRecord(
-                    taskId.Value, readableKey, ruleId, defectKind, scopeKey, title, evidence.Value, findings, criteria)),
-            },
-        };
+        return Identity.Evidence(evidenceEntries)
+            .Bind(evidence => Identity.Task(repository.StableId, scanner, ruleId, defectKind, scopeKey)
+                .Map(taskId => new TaskRecord(
+                    taskId, readableKey, ruleId, defectKind, scopeKey, title, evidence, findings, criteria)));
     }
 
     private static string DefaultTitle(string ruleId, string defectKind, ImmutableArray<NormalizedFinding> findings)
@@ -163,6 +148,5 @@ public static class TaskBuilder
         _ => "warning",
     };
 
-    /// <summary>Line endings to <c>\n</c>, trailing whitespace off; scanners differ in both.</summary>
     internal static string NormalizeText(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').TrimEnd();
 }

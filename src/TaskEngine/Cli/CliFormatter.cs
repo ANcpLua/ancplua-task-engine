@@ -11,7 +11,6 @@ using Fprog;
 
 namespace Ancplua.TaskEngine.Core.Cli;
 
-/// <summary>Pure text formatters for <c>task-engine</c> CLI commands.</summary>
 public static class CliFormatter
 {
     public const string HelpText = """

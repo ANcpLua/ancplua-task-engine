@@ -6,10 +6,6 @@ using Fprog;
 
 namespace Ancplua.TaskEngine.Core.Discovery;
 
-/// <summary>
-/// Resolves a selector to exactly one task: a full TaskId, a TaskId prefix of at least 6 hex digits,
-/// a readable key or a rule id. More than one match is an error that lists them; it never picks one.
-/// </summary>
 public static partial class TaskSelector
 {
     [GeneratedRegex("^[0-9a-f]{6,64}$", RegexOptions.CultureInvariant)]

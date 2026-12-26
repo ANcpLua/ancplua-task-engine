@@ -7,7 +7,6 @@ using Fprog;
 
 namespace Ancplua.TaskEngine.Core.Canonical;
 
-/// <summary>An immutable JSON value tree shared by canonical hashing, SARIF import and GitHub issue parsing.</summary>
 public closed class CanonicalValue
 {
     public Option<CanonicalValue> Prop(string name) => this switch
@@ -52,19 +51,10 @@ public closed class CanonicalValue
             => false,
     };
 
-    public Option<CanonicalObject> PropObj(string name) => Prop(name) switch
-    {
-        Some<CanonicalValue> v => v.Value.AsObject(),
-        None => new None(),
-    };
+    public Option<CanonicalObject> PropObj(string name) => Prop(name).Bind(static v => v.AsObject());
 
-    public Option<string> Str(string name) => Prop(name) switch
-    {
-        Some<CanonicalValue> v => v.Value.AsString(),
-        None => new None(),
-    };
+    public Option<string> Str(string name) => Prop(name).Bind(static v => v.AsString());
 
-    /// <summary>Reads a string property and fails cleanly if the JSON string held an unpaired UTF-16 surrogate.</summary>
     public Result<Option<string>, string> ReadStr(string name, string source) => Prop(name) switch
     {
         None => new Ok<Option<string>>(new None()),
@@ -91,7 +81,6 @@ public sealed class CanonicalNull : CanonicalValue
     public static readonly CanonicalNull Instance = new();
 }
 
-/// <summary>A JSON string containing an unpaired UTF-16 surrogate; ignored if never read, rejected if read.</summary>
 public sealed class CanonicalInvalidString : CanonicalValue
 {
     public static readonly CanonicalInvalidString Instance = new();
@@ -127,12 +116,6 @@ public sealed class CanonicalObject(ImmutableDictionary<string, CanonicalValue> 
     public ImmutableDictionary<string, CanonicalValue> Properties { get; } = properties;
 }
 
-/// <summary>
-/// The canonical encoding every identity hash is computed over (docs/architecture.md, "Identity"):
-/// UTF-8 JSON without insignificant whitespace, object keys in ordinal UTF-16 order, strings escaped
-/// only where JSON requires it, integers only, <c>null</c> for a missing value. A change here changes
-/// every identity, so it needs a new version prefix in <see cref="Identity"/>, never a silent edit.
-/// </summary>
 public static class CanonicalJson
 {
     public static CanonicalValue Str(string value) => new CanonicalString(value);
@@ -159,7 +142,6 @@ public static class CanonicalJson
         None => CanonicalNull.Instance,
     };
 
-    /// <summary>Encodes a <see cref="CanonicalValue"/> as strict UTF-8 bytes; rejects floating-point numbers and lone surrogates.</summary>
     public static Result<ImmutableArray<byte>, string> Encode(CanonicalValue value)
     {
         if (ContainsFloat(value))
@@ -178,12 +160,8 @@ public static class CanonicalJson
         return new Ok<ImmutableArray<byte>>([.. Encoding.UTF8.GetBytes(text)]);
     }
 
-    /// <summary>Lowercase hex SHA-256 of the canonical encoding.</summary>
-    public static Result<string, string> Hash(CanonicalValue value) => Encode(value) switch
-    {
-        Ok<ImmutableArray<byte>> ok => new Ok<string>(Convert.ToHexStringLower(SHA256.HashData(ok.Value.AsSpan()))),
-        Error<string> error => new Error<string>(error.Reason),
-    };
+    public static Result<string, string> Hash(CanonicalValue value) =>
+        Encode(value).Map(static bytes => Convert.ToHexStringLower(SHA256.HashData(bytes.AsSpan())));
 
     public static string Format(CanonicalValue value) => value switch
     {

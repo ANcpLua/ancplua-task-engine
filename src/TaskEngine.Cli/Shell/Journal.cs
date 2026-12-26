@@ -5,10 +5,6 @@ using Fprog;
 
 namespace Ancplua.TaskEngine.State;
 
-/// <summary>
-/// Append-only record of every remote write (docs/architecture.md, "Reconciliation"). Each line is
-/// flushed to disk before the request it records is sent, so a crash can never hide a write.
-/// </summary>
 public sealed class Journal(string path, TimeProvider time)
 {
     public string Path { get; } = path;
@@ -26,8 +22,6 @@ public sealed class Journal(string path, TimeProvider time)
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!);
         using var stream = new FileStream(Path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
 
-        // A crash during an earlier append can leave a torn last line without its newline. Start on a
-        // fresh line, or this entry would be glued to the torn one and lost with it.
         var prefix = "";
         if (stream.Length > 0)
         {
@@ -57,18 +51,12 @@ public sealed class Journal(string path, TimeProvider time)
             {
                 entries.Add(entry.Value);
             }
-            // Only a crash during an append leaves an unreadable line, and every append starts on a
-            // fresh line. A torn "prepared" line means the request was never sent (the flush comes
-            // first); a torn outcome line leaves the operation "prepared", which the next sync
-            // reconciles. Either way the line carries nothing to act on.
         }
         return entries.ToImmutable();
     }
 
-    /// <summary>The newest entry of each operation.</summary>
     public ImmutableArray<JournalEntry> Latest() => JournalView.Latest(ReadAll());
 
-    /// <summary>Creates whose outcome is unknown: they block a new create for the same task.</summary>
     public ImmutableArray<JournalEntry> PendingCreates() => View().PendingCreates;
 
     public JournalView View() => JournalView.From(ReadAll());

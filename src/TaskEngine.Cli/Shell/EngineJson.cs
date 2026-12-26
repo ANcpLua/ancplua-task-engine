@@ -13,13 +13,8 @@ using Fprog;
 
 namespace Ancplua.TaskEngine;
 
-/// <summary>JSON settings and serialization boundary shared by every file the CLI shell reads or writes.</summary>
 public static class EngineJson
 {
-    /// <summary>
-    /// Deterministic output (two-space indent, <c>\n</c>, nulls written, readable Unicode) and strict
-    /// input: unknown members, missing required members and nulls in non-nullable members fail.
-    /// </summary>
     public static readonly JsonSerializerOptions Options = CreateOptions(indented: true);
 
     public static readonly JsonSerializerOptions LineOptions = CreateOptions(indented: false);
@@ -65,25 +60,13 @@ public static class EngineJson
     }
 
     public static Result<EngineConfig, string> DeserializeConfig(string json, string source) =>
-        Deserialize<EngineConfigWire>(json, source) switch
-        {
-            Ok<EngineConfigWire> ok => new Ok<EngineConfig>(ok.Value.ToCore()),
-            Error<string> error => new Error<string>(error.Reason),
-        };
+        Deserialize<EngineConfigWire>(json, source).Map(static wire => wire.ToCore());
 
     public static Result<ScanReport, string> DeserializeScanReport(string json, string source) =>
-        Deserialize<ScanReportWire>(json, source) switch
-        {
-            Ok<ScanReportWire> ok => new Ok<ScanReport>(ok.Value.ToCore()),
-            Error<string> error => new Error<string>(error.Reason),
-        };
+        Deserialize<ScanReportWire>(json, source).Map(static wire => wire.ToCore());
 
     public static Result<ScanResult, string> DeserializeScanResult(string json, string source) =>
-        Deserialize<ScanResultWire>(json, source) switch
-        {
-            Ok<ScanResultWire> ok => new Ok<ScanResult>(ok.Value.ToCore()),
-            Error<string> error => new Error<string>(error.Reason),
-        };
+        Deserialize<ScanResultWire>(json, source).Map(static wire => wire.ToCore());
 
     public static Option<T> TryDeserializeLine<T>(string line) where T : notnull
     {
@@ -98,7 +81,6 @@ public static class EngineJson
         }
     }
 
-    /// <summary>Parses JSON text into a pure <see cref="CanonicalValue"/> tree for SARIF and GitHub issue readers.</summary>
     public static Result<CanonicalValue, string> ParseTree(string json, string source)
     {
         try
@@ -112,12 +94,6 @@ public static class EngineJson
         }
     }
 
-    /// <summary>
-    /// Converts a <see cref="JsonElement"/> into a pure <see cref="CanonicalValue"/> tree. Duplicate keys
-    /// keep the last value (matching <see cref="JsonElement.TryGetProperty(string, out JsonElement)"/>),
-    /// and strings with unpaired UTF-16 surrogates are preserved as <see cref="CanonicalInvalidString"/>
-    /// so unread fields never crash while read fields report a clean error.
-    /// </summary>
     public static CanonicalValue FromJsonElement(JsonElement el)
     {
         switch (el.ValueKind)
@@ -158,7 +134,6 @@ public static class EngineJson
         }
     }
 
-    /// <summary>Converts a <see cref="JsonNode"/> into a canonical integer-only <see cref="CanonicalValue"/>.</summary>
     public static Result<CanonicalValue, string> FromJsonNode(JsonNode? node)
     {
         if (node is null)
@@ -189,8 +164,9 @@ public static class EngineJson
 
     private static Option<T> ToOption<T>(T? value) where T : struct => value.HasValue ? new Some<T>(value.Value) : new None();
 
-    // Read-only wire records keep System.Text.Json's native ReadStack intact (exact $.path, line and byte
-    // position on errors) for the core models that carry optional Option<T> constructor parameters.
+    // System.Text.Json's RespectRequiredConstructorParameters cannot omit Option<T> union parameters (default(Option<T>)
+    // is an empty union, FP0404), and a custom JsonDocument converter drops ReadStack error paths (https://github.com/dotnet/runtime/issues/79755).
+    // Remove these wire records once STJ supports optional C# union constructor parameters directly.
     private sealed record SourceLocationWire(string Path, int StartLine, int? StartColumn = null, int? EndLine = null, int? EndColumn = null)
     {
         public SourceLocation ToCore() => new(Path, StartLine, ToOption(StartColumn), ToOption(EndLine), ToOption(EndColumn));
@@ -261,8 +237,6 @@ public static class EngineJson
             AcceptanceCriteria is not null ? new Some<ImmutableArray<string>>([.. AcceptanceCriteria]) : new None());
     }
 
-    // Legacy `init` versions wrote computed `effectivePolicy` and `effectiveLabels` fields into config.json;
-    // accept and ignore both when reading so existing repository configs keep working.
     private sealed record EngineConfigWire(
         int SchemaVersion,
         RepositoryRef Repository,
@@ -291,7 +265,6 @@ public static class EngineJson
         }
     }
 
-    /// <summary>String-only, case-sensitive enum converter that rejects numeric and wrong-case enum values.</summary>
     private sealed class StrictEnumConverterFactory : JsonConverterFactory
     {
         public override bool CanConvert(Type typeToConvert) => typeToConvert.IsEnum;
@@ -317,8 +290,8 @@ public static class EngineJson
                     return value;
                 }
 
-                // Delegate rejection to STJ's built-in enum converter so the outer ReadStack attaches
-                // exact JSON Path, LineNumber and BytePositionInLine without throwing a bare JsonException.
+                // Custom converters throwing JsonException(message) lose JSON Path/line/byte info (https://github.com/dotnet/runtime/issues/79755);
+                // delegating to BuiltIn.Read attaches them without a bare JsonException(). Remove once runtime issue 79755 ships.
                 var invalid = new Utf8JsonReader("\"__invalid__\""u8);
                 invalid.Read();
                 return BuiltIn.Read(ref invalid, typeToConvert, options);
@@ -367,7 +340,6 @@ public static class EngineJson
     }
 }
 
-/// <summary>The engine's name and version as they appear in every export.</summary>
 public static class EngineInfo
 {
     public const string Name = EngineConstants.Name;
@@ -379,5 +351,4 @@ public static class EngineInfo
     public static GeneratorInfo Generator => new(Name, Version);
 }
 
-/// <summary>A failure the CLI reports as a message, without a stack trace.</summary>
 public class EngineException(string message, Exception? inner = null) : Exception(message, inner);

@@ -9,12 +9,6 @@ using Fprog;
 
 namespace Ancplua.TaskEngine.Execution;
 
-/// <summary>
-/// Prepares one execution of a task by Claude Code (docs/architecture.md, "Execution with Claude
-/// Code"): a Git worktree at the pinned commit and the full prompt as a file. The job's identity
-/// covers the task, its evidence and the commit, so the same job is refused a second time unless the
-/// person asks for it again.
-/// </summary>
 public static class ClaudeCodeJob
 {
     public static async Task<Result<JobRecord, string>> PrepareAsync(
@@ -32,12 +26,9 @@ public static class ClaudeCodeJob
         var recordPath = Path.Combine(jobDirectory, "job.json");
         if (File.Exists(recordPath) && !again)
         {
-            return EngineJson.Deserialize<JobRecord>(File.ReadAllText(recordPath), recordPath) switch
-            {
-                Ok<JobRecord> existing => new Error<string>(
-                    $"Job {Identity.Short(jobId)} for this task, evidence and commit exists since {existing.Value.CreatedAt:u} (worktree {existing.Value.Worktree}). Pass --again to run it once more."),
-                Error<string> error => new Error<string>(error.Reason),
-            };
+            return EngineJson.Deserialize<JobRecord>(File.ReadAllText(recordPath), recordPath)
+                .Bind<JobRecord>(existing => new Error<string>(
+                    $"Job {Identity.Short(jobId)} for this task, evidence and commit exists since {existing.CreatedAt:u} (worktree {existing.Worktree}). Pass --again to run it once more."));
         }
 
         var suffix = File.Exists(recordPath) ? $"-{time.GetUtcNow():yyyyMMddHHmmss}-{Guid.CreateVersion7().ToString("N")[..6]}" : "";
@@ -49,11 +40,11 @@ public static class ClaudeCodeJob
 
         if (await GitAsync(repositoryRoot, cancellationToken, "cat-file", "-e", $"{scan.Commit}^{{commit}}") is Error<string> catError)
         {
-            return new Error<string>(catError.Reason);
+            return catError;
         }
         if (await GitAsync(repositoryRoot, cancellationToken, "worktree", "add", "--detach", worktree, scan.Commit) is Error<string> addError)
         {
-            return new Error<string>(addError.Reason);
+            return addError;
         }
 
         try
@@ -75,7 +66,6 @@ public static class ClaudeCodeJob
         }
     }
 
-    /// <summary>Starts an interactive Claude Code session in the worktree with the prompt as its first message.</summary>
     public static async Task<Result<int, string>> LaunchAsync(JobRecord job, CancellationToken cancellationToken, string claudePath = "claude")
     {
         var start = new ProcessStartInfo(claudePath) { WorkingDirectory = job.Worktree, UseShellExecute = false };

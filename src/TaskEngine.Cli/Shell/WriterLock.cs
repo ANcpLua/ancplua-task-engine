@@ -1,10 +1,5 @@
 namespace Ancplua.TaskEngine.State;
 
-/// <summary>
-/// One writer per state directory: the lock file is created exclusively and removed on dispose. A lock
-/// left by a crashed process stays until a person removes it, because guessing that its owner is gone
-/// could let two writers publish at once.
-/// </summary>
 public sealed class WriterLock : IDisposable
 {
     private readonly string path;

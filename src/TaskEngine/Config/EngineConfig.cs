@@ -14,7 +14,6 @@ public sealed record RuleConfig(
     Option<string> Title,
     Option<ImmutableArray<string>> AcceptanceCriteria);
 
-/// <summary>A target repository's <c>.taskengine/config.json</c> (docs/task-engine-spec.md, "Configuration").</summary>
 public sealed partial record EngineConfig(
     int SchemaVersion,
     RepositoryRef Repository,
@@ -42,7 +41,6 @@ public sealed partial record EngineConfig(
         Some<ImmutableDictionary<string, RuleConfig>> or None => new None(),
     };
 
-    /// <summary>Hash of the whole configuration in canonical form; part of the RunKey.</summary>
     public Result<string, string> Hash() =>
         CanonicalJson.Hash(CanonicalJson.Array(CanonicalJson.Str("config:v1"), ToCanonicalValue()));
 
@@ -142,12 +140,12 @@ public sealed partial record EngineConfig(
                     {
                         return new Error<string>($"{source}: rules.{ruleId} must not be null.");
                     }
-                    if (rule.DefectKind.IsSome()
+                    if (rule.DefectKind.IsSome
                         && (string.IsNullOrWhiteSpace(rule.DefectKind.Or("")) || rule.DefectKind.Or("").Length > 200))
                     {
                         return new Error<string>($"{source}: rules.{ruleId}.defectKind must be 1..200 non-whitespace characters.");
                     }
-                    if (rule.Title.IsSome() && string.IsNullOrWhiteSpace(rule.Title.Or("")))
+                    if (rule.Title.IsSome && string.IsNullOrWhiteSpace(rule.Title.Or("")))
                     {
                         return new Error<string>($"{source}: rules.{ruleId}.title must not be empty.");
                     }

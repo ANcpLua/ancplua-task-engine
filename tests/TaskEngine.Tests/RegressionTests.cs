@@ -1,6 +1,8 @@
 using Ancplua.TaskEngine.Config;
 using Ancplua.TaskEngine.Core.Config;
 using Ancplua.TaskEngine.Core.GitHub;
+using Ancplua.TaskEngine.Core.Reconciliation;
+using Ancplua.TaskEngine.Core.Rendering;
 using Ancplua.TaskEngine.Core.State;
 using Ancplua.TaskEngine.GitHub;
 using Ancplua.TaskEngine.Import;
@@ -229,5 +231,53 @@ public sealed class RegressionTests
 
         Assert.IsTrue(lower.IsOpen);
         Assert.IsFalse(upper.IsOpen);
+    }
+
+    [TestMethod]
+    public void Journal_view_orders_interleaved_confirmations_by_last_entry_so_latest_resolve_allows_reopen()
+    {
+        var config = TestData.Config(reopenResolved: true);
+        var scan = TestData.Build([TestData.Finding()], config: config);
+        var task = Assert.ContainsSingle(scan.Tasks);
+        var body = IssueBody.Create(task.TaskId, scan.Run.Tool.Name, task.EvidenceHash, TaskRenderer.IssueSection(scan, task));
+        var closedIssue = TestData.Issue(5, body, state: "closed");
+        var t0 = DateTimeOffset.UnixEpoch;
+        var entries = new[]
+        {
+            new JournalEntry("r1", task.TaskId, OperationKind.Resolve, OperationState.Prepared, new Some<long>(5), new None(), t0),
+            new JournalEntry("o1", task.TaskId, OperationKind.Reopen, OperationState.Prepared, new Some<long>(5), new None(), t0.AddSeconds(1)),
+            new JournalEntry("o1", task.TaskId, OperationKind.Reopen, OperationState.Confirmed, new Some<long>(5), new None(), t0.AddSeconds(2)),
+            new JournalEntry("r1", task.TaskId, OperationKind.Resolve, OperationState.Confirmed, new Some<long>(5), new None(), t0.AddSeconds(3)),
+        };
+
+        var view = JournalView.From([.. entries]);
+        var plan = Reconciler.Plan(scan, config, [closedIssue], view, new PlanOptions());
+
+        Assert.IsTrue(view.ResolvedByEngine.Contains(5));
+        Assert.IsInstanceOfType<ReopenIssue>(Assert.ContainsSingle(plan.Operations));
+    }
+
+    [TestMethod]
+    public void Journal_view_orders_interleaved_confirmations_by_last_entry_so_latest_reopen_blocks_reopen()
+    {
+        var config = TestData.Config(reopenResolved: true);
+        var scan = TestData.Build([TestData.Finding()], config: config);
+        var task = Assert.ContainsSingle(scan.Tasks);
+        var body = IssueBody.Create(task.TaskId, scan.Run.Tool.Name, task.EvidenceHash, TaskRenderer.IssueSection(scan, task));
+        var closedIssue = TestData.Issue(5, body, state: "closed");
+        var t0 = DateTimeOffset.UnixEpoch;
+        var entries = new[]
+        {
+            new JournalEntry("o1", task.TaskId, OperationKind.Reopen, OperationState.Ambiguous, new Some<long>(5), new None(), t0),
+            new JournalEntry("r1", task.TaskId, OperationKind.Resolve, OperationState.Prepared, new Some<long>(5), new None(), t0.AddSeconds(1)),
+            new JournalEntry("r1", task.TaskId, OperationKind.Resolve, OperationState.Confirmed, new Some<long>(5), new None(), t0.AddSeconds(2)),
+            new JournalEntry("o1", task.TaskId, OperationKind.Reopen, OperationState.Confirmed, new Some<long>(5), new None(), t0.AddSeconds(3)),
+        };
+
+        var view = JournalView.From([.. entries]);
+        var plan = Reconciler.Plan(scan, config, [closedIssue], view, new PlanOptions());
+
+        Assert.IsFalse(view.ResolvedByEngine.Contains(5));
+        Assert.IsInstanceOfType<ReportOnly>(Assert.ContainsSingle(plan.Operations));
     }
 }

@@ -8,12 +8,6 @@ using Fprog;
 
 namespace Ancplua.TaskEngine.Reconciliation;
 
-/// <summary>
-/// Executes a plan's writes under the journal protocol (docs/architecture.md, "Reconciliation"): each
-/// write is journaled as prepared before the request, then confirmed, failed or ambiguous. Each update
-/// re-reads its issue first and turns into a conflict when the body changed since the plan. The caller
-/// holds the writer lock.
-/// </summary>
 public sealed class SyncApplier(IIssueStore store, Journal journal)
 {
     public async Task<ImmutableArray<ApplyResult>> ApplyAsync(Plan plan, CancellationToken cancellationToken)
@@ -58,8 +52,6 @@ public sealed class SyncApplier(IIssueStore store, Journal journal)
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            // Anything but a refusal may have created the issue. Never retry blindly: the next sync
-            // looks for the marker and adopts the issue, or leaves the create to a person.
             journal.Append(opId, create.TaskId, OperationKind.Create, OperationState.Ambiguous, detail: e.Message);
             return new ApplyResult(create, ApplyOutcome.Ambiguous, $"Unknown outcome ({e.Message}); the next sync reconciles it.", new None());
         }
@@ -82,8 +74,6 @@ public sealed class SyncApplier(IIssueStore store, Journal journal)
             return new ApplyResult(operation, ApplyOutcome.Failed, $"Could not re-read #{number}: {e.Message}", new Some<long>(number));
         }
 
-        // A person may have edited, closed, dismissed or relabeled the issue while earlier operations
-        // ran; any of that wins over the plan.
         switch (Reconciler.CheckBeforeWrite(operation, current, expectedSnapshot))
         {
             case Some<ApplyResult> blocked:
@@ -106,8 +96,6 @@ public sealed class SyncApplier(IIssueStore store, Journal journal)
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            // Updates, reopens, and resolves reconcile from current issue state on the next sync:
-            // an open issue confirms a pending reopen, while a still-closed issue plans the reopen again.
             journal.Append(opId, operation.TaskId, kind, OperationState.Ambiguous, number, e.Message);
             return new ApplyResult(operation, ApplyOutcome.Ambiguous, $"Unknown outcome ({e.Message}); the next sync plans it again.", new Some<long>(number));
         }

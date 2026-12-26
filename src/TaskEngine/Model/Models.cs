@@ -7,7 +7,6 @@ namespace Ancplua.TaskEngine.Core.Model;
 
 public enum Severity { Error, Warning, Note }
 
-/// <summary>A GitHub repository. Tasks are keyed by <see cref="StableId"/>, so a rename keeps them.</summary>
 public sealed record RepositoryRef(string Host, string Owner, string Name, long Id)
 {
     public string StableId => $"{Host}/{Id.ToString(CultureInfo.InvariantCulture)}";
@@ -22,12 +21,10 @@ public sealed record ToolRef(string Name, string Version)
 public sealed record SourceLocation(
     string Path, int StartLine, Option<int> StartColumn, Option<int> EndLine, Option<int> EndColumn);
 
-/// <summary>A finding as a scan report states it (schemas/finding.schema.json). Text is untrusted.</summary>
 public sealed record Finding(
     string RuleId, Severity Severity, string Message, SourceLocation Location,
     Option<string> DefectKind, Option<string> Anchor, Option<string> Fingerprint, Option<string> ScopeKey);
 
-/// <summary>The engine's input format (schemas/scan-report.schema.json).</summary>
 public sealed class ScanReport(
     int schemaVersion, string kind, ToolRef tool, string commit, bool complete, ImmutableArray<Finding> findings)
 {
@@ -42,7 +39,6 @@ public sealed class ScanReport(
 
 public sealed record InputFile(string Name, string Sha256);
 
-/// <summary>A finding after normalization, with its identity. Field order is the export's order.</summary>
 public sealed record NormalizedFinding(
     string FindingId, string RuleId, string DefectKind, Severity Severity, string Message,
     SourceLocation Location, Option<string> Anchor, Option<string> Fingerprint);
@@ -71,7 +67,6 @@ public sealed class TaskRecord(
     public string ShortId => Identity.Short(TaskId);
 }
 
-/// <summary>One stored scan: what <c>scan</c> writes and every other command reads.</summary>
 public sealed class ScanResult(int schemaVersion, RepositoryRef repository, string commit, RunInfo run, ImmutableArray<TaskRecord> tasks)
 {
     public const int CurrentSchemaVersion = 1;
@@ -102,7 +97,6 @@ public sealed class EnvelopeTask(
     public string PromptMarkdown { get; } = promptMarkdown;
 }
 
-/// <summary>schemas/task-envelope.schema.json.</summary>
 public sealed record TaskEnvelope(
     int SchemaVersion, string Kind, GeneratorInfo Generator, EnvelopeRepository Repository,
     string BaseCommit, RunInfo Run, EnvelopeTask Task)
@@ -110,7 +104,6 @@ public sealed record TaskEnvelope(
     public const string KindName = "ancplua.task-envelope";
 }
 
-/// <summary>schemas/task-export.schema.json.</summary>
 public sealed class TaskExport(int schemaVersion, string kind, GeneratorInfo generator, ImmutableArray<TaskEnvelope> envelopes)
 {
     public const string KindName = "ancplua.task-export";

@@ -2,13 +2,11 @@ using System.Text.RegularExpressions;
 
 namespace Ancplua.TaskEngine.Core.Rendering;
 
-/// <summary>Quoting of untrusted text so it renders as data and cannot end the block it sits in.</summary>
 internal static partial class Markdown
 {
     [GeneratedRegex("`+", RegexOptions.CultureInvariant)]
     private static partial Regex BacktickRuns();
 
-    /// <summary>A fenced block whose fence is longer than any backtick run in the text.</summary>
     public static string FencedText(string text)
     {
         var run = LongestRun(text);
@@ -16,7 +14,6 @@ internal static partial class Markdown
         return $"{fence}text\n{text}\n{fence}";
     }
 
-    /// <summary>An inline code span that holds any text, including backticks.</summary>
     public static string InlineCode(string text)
     {
         var singleLine = text.Replace("\r\n", " ", StringComparison.Ordinal).Replace('\r', ' ').Replace('\n', ' ');
