@@ -1,6 +1,7 @@
 using Ancplua.TaskEngine.Config;
 using Ancplua.TaskEngine.Core.Config;
 using Ancplua.TaskEngine.Core.GitHub;
+using Ancplua.TaskEngine.Core.Model;
 using Ancplua.TaskEngine.Core.Reconciliation;
 using Ancplua.TaskEngine.Core.Rendering;
 using Ancplua.TaskEngine.Core.State;
@@ -279,5 +280,97 @@ public sealed class RegressionTests
 
         Assert.IsFalse(view.ResolvedByEngine.Contains(5));
         Assert.IsInstanceOfType<ReportOnly>(Assert.ContainsSingle(plan.Operations));
+    }
+
+    [TestMethod]
+    public void Computed_properties_other_than_engine_config_effective_fields_are_rejected_on_deserialization()
+    {
+        var repoWithStableId = TestData.ExpectError(EngineJson.Deserialize<RepositoryRef>(
+            """{"host":"github.com","owner":"ANcpLua","name":"demo","id":1,"stableId":"github.com/1"}""",
+            "repo-stableId"));
+        Assert.Contains("stableId", repoWithStableId);
+
+        var repoWithFullName = TestData.ExpectError(EngineJson.Deserialize<RepositoryRef>(
+            """{"host":"github.com","owner":"ANcpLua","name":"demo","id":1,"fullName":"ANcpLua/demo"}""",
+            "repo-fullName"));
+        Assert.Contains("fullName", repoWithFullName);
+
+        var taskWithShortId = TestData.ExpectError(EngineJson.Deserialize<TaskRecord>(
+            """{"taskId":"t1","readableKey":"rk","ruleId":"R1","defectKind":"d","scopeKey":"s","title":"t","evidenceHash":"h","findings":[],"acceptanceCriteria":[],"shortId":"t1"}""",
+            "task-shortId"));
+        Assert.Contains("shortId", taskWithShortId);
+
+        var issueWithIsOpen = TestData.ExpectError(EngineJson.Deserialize<RemoteIssue>(
+            """{"number":1,"state":"open","stateReason":null,"title":"t","body":null,"labels":[],"isOpen":true}""",
+            "issue-isOpen"));
+        Assert.Contains("isOpen", issueWithIsOpen);
+
+        var planWithHasWrites = TestData.ExpectError(EngineJson.Deserialize<Plan>(
+            """{"runKey":"r","scanComplete":true,"operations":[],"hasWrites":false}""",
+            "plan-hasWrites"));
+        Assert.Contains("hasWrites", planWithHasWrites);
+
+        var planWithNeedsAttention = TestData.ExpectError(EngineJson.Deserialize<Plan>(
+            """{"runKey":"r","scanComplete":true,"operations":[],"needsAttention":false}""",
+            "plan-needsAttention"));
+        Assert.Contains("needsAttention", planWithNeedsAttention);
+
+        var configJson = EngineJson.Serialize(TestData.Config());
+        Assert.DoesNotContain("effectivePolicy", configJson);
+        Assert.DoesNotContain("effectiveLabels", configJson);
+    }
+
+    [TestMethod]
+    public void Direct_core_deserialization_preserves_null_element_missing_list_and_option_null_behavior()
+    {
+        var nullElementPath = Path.Combine(tempDirectory, "null-finding.json");
+        File.WriteAllText(nullElementPath, $$"""
+            {
+              "schemaVersion": 1,
+              "kind": "ancplua.scan-report",
+              "tool": { "name": "t", "version": "1.0" },
+              "commit": "{{TestData.Commit}}",
+              "complete": true,
+              "findings": [null]
+            }
+            """);
+        var nullElementError = TestData.ExpectError(ScanInputFiles.ReadScanReport(nullElementPath));
+        Assert.Contains("findings[0]", nullElementError);
+
+        var missingListPath = Path.Combine(tempDirectory, "missing-findings.json");
+        File.WriteAllText(missingListPath, $$"""
+            {
+              "schemaVersion": 1,
+              "kind": "ancplua.scan-report",
+              "tool": { "name": "t", "version": "1.0" },
+              "commit": "{{TestData.Commit}}",
+              "complete": true
+            }
+            """);
+        var missingListError = TestData.ExpectError(ScanInputFiles.ReadScanReport(missingListPath));
+        Assert.Contains("findings", missingListError);
+
+        var nullListPath = Path.Combine(tempDirectory, "null-findings.json");
+        File.WriteAllText(nullListPath, $$"""
+            {
+              "schemaVersion": 1,
+              "kind": "ancplua.scan-report",
+              "tool": { "name": "t", "version": "1.0" },
+              "commit": "{{TestData.Commit}}",
+              "complete": true,
+              "findings": null
+            }
+            """);
+        var nullListError = TestData.ExpectError(ScanInputFiles.ReadScanReport(nullListPath));
+        Assert.Contains("$.findings", nullListError);
+
+        var missingLabels = TestData.Unwrap(EngineJson.Deserialize<EngineConfig>(
+            """{"schemaVersion":1,"repository":{"host":"github.com","owner":"ANcpLua","name":"demo","id":1}}""",
+            "cfg-missing-labels"));
+        var nullLabels = TestData.Unwrap(EngineJson.Deserialize<EngineConfig>(
+            """{"schemaVersion":1,"repository":{"host":"github.com","owner":"ANcpLua","name":"demo","id":1},"labels":null}""",
+            "cfg-null-labels"));
+        Assert.IsFalse(missingLabels.Labels.IsSome);
+        Assert.IsFalse(nullLabels.Labels.IsSome);
     }
 }

@@ -89,7 +89,7 @@ public sealed class StateStore(string directory, string writerDirectory)
         {
             return new Error<string>($"{LatestPath} points at {runKey}, but {path} is missing.");
         }
-        return EngineJson.DeserializeScanResult(File.ReadAllText(path), path)
+        return EngineJson.Deserialize<ScanResult>(File.ReadAllText(path), path)
             .Bind<ScanResult>(scan => scan.SchemaVersion != ScanResult.CurrentSchemaVersion
                 ? new Error<string>($"{path}: stored scan version {scan.SchemaVersion} is not supported; run the scan again.")
                 : new Ok<ScanResult>(scan));

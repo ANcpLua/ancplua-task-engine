@@ -10,18 +10,18 @@ namespace Ancplua.TaskEngine.Core.Config;
 public sealed record PolicyConfig(bool ReopenResolved = true);
 
 public sealed record RuleConfig(
-    Option<string> DefectKind,
-    Option<string> Title,
-    Option<ImmutableArray<string>> AcceptanceCriteria);
+    Option<string> DefectKind = default,
+    Option<string> Title = default,
+    Option<ImmutableArray<string>> AcceptanceCriteria = default);
 
 public sealed partial record EngineConfig(
     int SchemaVersion,
     RepositoryRef Repository,
-    string Grouping,
-    Option<PolicyConfig> Policy,
-    string Writer,
-    Option<ImmutableArray<string>> Labels,
-    Option<ImmutableDictionary<string, RuleConfig>> Rules)
+    string Grouping = EngineConfig.GroupByRule,
+    Option<PolicyConfig> Policy = default,
+    string Writer = "local",
+    Option<ImmutableArray<string>> Labels = default,
+    Option<ImmutableDictionary<string, RuleConfig>> Rules = default)
 {
     public const string GroupByRule = "rule";
     public const string GroupByFile = "file";

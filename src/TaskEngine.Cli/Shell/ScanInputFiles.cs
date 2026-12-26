@@ -12,7 +12,7 @@ public static class ScanInputFiles
 {
     public static Result<LoadedScan, string> ReadScanReport(string path) =>
         ReadInput(path)
-            .Bind(read => EngineJson.DeserializeScanReport(read.Text, path)
+            .Bind(read => EngineJson.Deserialize<ScanReport>(read.Text, path)
                 .Bind(report => ScanInputs.ValidateScanReport(report, read.Input, path)));
 
     public static Result<LoadedScan, string> ReadSarif(string path, string? commitOverride, string? repositoryRoot = null) =>

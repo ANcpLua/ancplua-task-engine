@@ -19,11 +19,11 @@ public sealed record ToolRef(string Name, string Version)
 }
 
 public sealed record SourceLocation(
-    string Path, int StartLine, Option<int> StartColumn, Option<int> EndLine, Option<int> EndColumn);
+    string Path, int StartLine, Option<int> StartColumn = default, Option<int> EndLine = default, Option<int> EndColumn = default);
 
 public sealed record Finding(
     string RuleId, Severity Severity, string Message, SourceLocation Location,
-    Option<string> DefectKind, Option<string> Anchor, Option<string> Fingerprint, Option<string> ScopeKey);
+    Option<string> DefectKind = default, Option<string> Anchor = default, Option<string> Fingerprint = default, Option<string> ScopeKey = default);
 
 public sealed class ScanReport(
     int schemaVersion, string kind, ToolRef tool, string commit, bool complete, ImmutableArray<Finding> findings)
@@ -41,7 +41,7 @@ public sealed record InputFile(string Name, string Sha256);
 
 public sealed record NormalizedFinding(
     string FindingId, string RuleId, string DefectKind, Severity Severity, string Message,
-    SourceLocation Location, Option<string> Anchor, Option<string> Fingerprint);
+    SourceLocation Location, Option<string> Anchor = default, Option<string> Fingerprint = default);
 
 public sealed class RunInfo(string runKey, bool complete, ToolRef tool, ImmutableArray<InputFile> inputs)
 {

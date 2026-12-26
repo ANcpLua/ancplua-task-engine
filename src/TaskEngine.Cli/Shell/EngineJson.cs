@@ -59,15 +59,6 @@ public static class EngineJson
         }
     }
 
-    public static Result<EngineConfig, string> DeserializeConfig(string json, string source) =>
-        Deserialize<EngineConfigWire>(json, source).Map(static wire => wire.ToCore());
-
-    public static Result<ScanReport, string> DeserializeScanReport(string json, string source) =>
-        Deserialize<ScanReportWire>(json, source).Map(static wire => wire.ToCore());
-
-    public static Result<ScanResult, string> DeserializeScanResult(string json, string source) =>
-        Deserialize<ScanResultWire>(json, source).Map(static wire => wire.ToCore());
-
     public static Option<T> TryDeserializeLine<T>(string line) where T : notnull
     {
         try
@@ -153,115 +144,18 @@ public static class EngineJson
         if (info.Kind != JsonTypeInfoKind.Object) return;
         for (var i = info.Properties.Count - 1; i >= 0; i--)
         {
-            if (info.Properties[i] is { Set: null, AssociatedParameter: null })
+            var property = info.Properties[i];
+            if (property is { Set: null, AssociatedParameter: null })
             {
-                info.Properties.RemoveAt(i);
+                if (info.Type == typeof(EngineConfig) && property.Name is "effectivePolicy" or "effectiveLabels")
+                {
+                    property.ShouldSerialize = static (_, _) => false;
+                }
+                else
+                {
+                    info.Properties.RemoveAt(i);
+                }
             }
-        }
-    }
-
-    private static Option<T> ToOption<T>(T? value) where T : class => value is not null ? new Some<T>(value) : new None();
-
-    private static Option<T> ToOption<T>(T? value) where T : struct => value.HasValue ? new Some<T>(value.Value) : new None();
-
-    // System.Text.Json's RespectRequiredConstructorParameters cannot omit Option<T> union parameters (default(Option<T>)
-    // is an empty union, FP0404), and a custom JsonDocument converter drops ReadStack error paths (https://github.com/dotnet/runtime/issues/79755).
-    // Remove these wire records once STJ supports optional C# union constructor parameters directly.
-    private sealed record SourceLocationWire(string Path, int StartLine, int? StartColumn = null, int? EndLine = null, int? EndColumn = null)
-    {
-        public SourceLocation ToCore() => new(Path, StartLine, ToOption(StartColumn), ToOption(EndLine), ToOption(EndColumn));
-    }
-
-    private sealed record FindingWire(
-        string RuleId,
-        Severity Severity,
-        string Message,
-        SourceLocationWire Location,
-        string? DefectKind = null,
-        string? Anchor = null,
-        string? Fingerprint = null,
-        string? ScopeKey = null)
-    {
-        public Finding ToCore() => new(
-            RuleId, Severity, Message, Location.ToCore(),
-            ToOption(DefectKind), ToOption(Anchor), ToOption(Fingerprint), ToOption(ScopeKey));
-    }
-
-    private sealed record ScanReportWire(
-        int SchemaVersion, string Kind, ToolRef Tool, string Commit, bool Complete, IReadOnlyList<FindingWire> Findings)
-    {
-        public ScanReport ToCore() => new(SchemaVersion, Kind, Tool, Commit, Complete, [.. Findings.Select(f => f is null ? null! : f.ToCore())]);
-    }
-
-    private sealed record NormalizedFindingWire(
-        string FindingId,
-        string RuleId,
-        string DefectKind,
-        Severity Severity,
-        string Message,
-        SourceLocationWire Location,
-        string? Anchor = null,
-        string? Fingerprint = null)
-    {
-        public NormalizedFinding ToCore() => new(
-            FindingId, RuleId, DefectKind, Severity, Message, Location.ToCore(), ToOption(Anchor), ToOption(Fingerprint));
-    }
-
-    private sealed record TaskRecordWire(
-        string TaskId,
-        string ReadableKey,
-        string RuleId,
-        string DefectKind,
-        string ScopeKey,
-        string Title,
-        string EvidenceHash,
-        IReadOnlyList<NormalizedFindingWire> Findings,
-        IReadOnlyList<string> AcceptanceCriteria)
-    {
-        public TaskRecord ToCore() => new(
-            TaskId, ReadableKey, RuleId, DefectKind, ScopeKey, Title, EvidenceHash,
-            [.. Findings.Select(f => f.ToCore())], [.. AcceptanceCriteria]);
-    }
-
-    private sealed record ScanResultWire(
-        int SchemaVersion, RepositoryRef Repository, string Commit, RunInfo Run, IReadOnlyList<TaskRecordWire> Tasks)
-    {
-        public ScanResult ToCore() => new(SchemaVersion, Repository, Commit, Run, [.. Tasks.Select(t => t.ToCore())]);
-    }
-
-    private sealed record RuleConfigWire(string? DefectKind = null, string? Title = null, IReadOnlyList<string>? AcceptanceCriteria = null)
-    {
-        public RuleConfig ToCore() => new(
-            ToOption(DefectKind),
-            ToOption(Title),
-            AcceptanceCriteria is not null ? new Some<ImmutableArray<string>>([.. AcceptanceCriteria]) : new None());
-    }
-
-    private sealed record EngineConfigWire(
-        int SchemaVersion,
-        RepositoryRef Repository,
-        string Grouping = EngineConfig.GroupByRule,
-        PolicyConfig? Policy = null,
-        string Writer = "local",
-        IReadOnlyList<string>? Labels = null,
-        IReadOnlyDictionary<string, RuleConfigWire>? Rules = null,
-        PolicyConfig? EffectivePolicy = null,
-        IReadOnlyList<string>? EffectiveLabels = null)
-    {
-        public EngineConfig ToCore()
-        {
-            _ = (EffectivePolicy, EffectiveLabels);
-            return new EngineConfig(
-                SchemaVersion,
-                Repository,
-                Grouping,
-                ToOption(Policy),
-                Writer,
-                Labels is not null ? new Some<ImmutableArray<string>>([.. Labels]) : new None(),
-                Rules is not null
-                    ? new Some<ImmutableDictionary<string, RuleConfig>>(
-                        Rules.ToImmutableDictionary(p => p.Key, p => p.Value is null ? null! : p.Value.ToCore(), StringComparer.Ordinal))
-                    : new None());
         }
     }
 

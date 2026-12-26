@@ -11,7 +11,7 @@ public static class ConfigFiles
         var path = Path.Combine(repositoryRoot, EngineConfig.RelativePath);
         if (!File.Exists(path))
             return new Error<string>($"No configuration at {path}. Run `task-engine init --owner OWNER --name NAME` first.");
-        return EngineJson.DeserializeConfig(File.ReadAllText(path), path)
+        return EngineJson.Deserialize<EngineConfig>(File.ReadAllText(path), path)
             .Bind(config => config.Validate(path));
     }
 
