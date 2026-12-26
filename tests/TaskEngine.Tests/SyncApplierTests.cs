@@ -177,15 +177,44 @@ public sealed class SyncApplierTests
     }
 
     [TestMethod]
-    public void An_ambiguous_or_prepared_reopen_clears_ResolvedByEngine_while_a_failed_reopen_keeps_it()
+    public async Task An_ambiguous_reopen_retries_when_still_closed_and_confirms_when_already_open()
     {
-        journal.Append("op-res", "task-1", OperationKind.Resolve, OperationState.Confirmed, 7);
-        journal.Append("op-fail", "task-1", OperationKind.Reopen, OperationState.Prepared, 7);
-        journal.Append("op-fail", "task-1", OperationKind.Reopen, OperationState.Failed, 7, "HTTP 422");
-        Assert.Contains(7L, journal.View().ResolvedByEngine);
+        // Scenario 1: ambiguous reopen timed out and did NOT land (issue stays closed on GitHub).
+        // Next sync must plan ReopenIssue again rather than falsely claiming a human closed it.
+        await SyncAsync(TestData.Build([TestData.Finding()]));
+        await SyncAsync(TestData.Build([]), resolve: true);
+        journal.Append("op-amb-1", TestData.Build([TestData.Finding()]).Tasks[0].TaskId, OperationKind.Reopen, OperationState.Prepared, 1);
+        journal.Append("op-amb-1", TestData.Build([TestData.Finding()]).Tasks[0].TaskId, OperationKind.Reopen, OperationState.Ambiguous, 1, "timeout");
+        Assert.Contains(1L, journal.View().ResolvedByEngine);
+        Assert.ContainsSingle(journal.View().PendingReopens);
 
-        journal.Append("op-amb", "task-1", OperationKind.Reopen, OperationState.Prepared, 7);
-        journal.Append("op-amb", "task-1", OperationKind.Reopen, OperationState.Ambiguous, 7, "timeout");
-        Assert.DoesNotContain(7L, journal.View().ResolvedByEngine);
+        var (retryPlan, retryResults) = await SyncAsync(TestData.Build([TestData.Finding()]));
+        Assert.IsInstanceOfType<ReopenIssue>(Assert.ContainsSingle(retryPlan.Operations));
+        Assert.AreEqual(ApplyOutcome.Done, Assert.ContainsSingle(retryResults).Outcome);
+        Assert.AreEqual("open", Assert.ContainsSingle(github.Issues).State);
+        Assert.DoesNotContain(1L, journal.View().ResolvedByEngine);
+        Assert.IsEmpty(journal.View().PendingReopens);
+
+        // Scenario 2: ambiguous reopen DID land (issue is open on GitHub).
+        // Next sync confirms it in the journal (AdoptIssue) and clears ResolvedByEngine so a later manual close is respected.
+        await SyncAsync(TestData.Build([]), resolve: true);
+        var taskId = TestData.Build([TestData.Finding()]).Tasks[0].TaskId;
+        journal.Append("op-amb-2", taskId, OperationKind.Reopen, OperationState.Prepared, 1);
+        journal.Append("op-amb-2", taskId, OperationKind.Reopen, OperationState.Ambiguous, 1, "timeout");
+        github.Edit(1, issue => issue with { State = "open", StateReason = null });
+
+        var (adoptPlan, adoptResults) = await SyncAsync(TestData.Build([TestData.Finding()]));
+        var adopted = Assert.IsInstanceOfType<AdoptIssue>(adoptPlan.Operations[0]);
+        Assert.AreEqual(OperationKind.Reopen, adopted.Kind);
+        Assert.AreEqual("op-amb-2", adopted.OpId);
+        Assert.AreEqual(ApplyOutcome.Done, adoptResults[0].Outcome);
+        Assert.DoesNotContain(1L, journal.View().ResolvedByEngine);
+        Assert.IsEmpty(journal.View().PendingReopens);
+
+        // Now a person manually closes #1: engine must NOT reopen it.
+        github.Edit(1, issue => issue with { State = "closed", StateReason = "completed" });
+        var (afterManualClose, _) = await SyncAsync(TestData.Build([TestData.Finding()]));
+        Assert.IsInstanceOfType<ReportOnly>(Assert.ContainsSingle(afterManualClose.Operations));
+        Assert.AreEqual("closed", Assert.ContainsSingle(github.Issues).State);
     }
 }

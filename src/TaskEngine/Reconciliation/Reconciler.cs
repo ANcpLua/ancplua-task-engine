@@ -38,11 +38,18 @@ public static class Reconciler
         var pending = journal.PendingCreates
             .GroupBy(e => e.TaskId, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+        var pendingReopens = journal.PendingReopens
+            .Where(e => e.IssueNumber is not null)
+            .GroupBy(e => e.IssueNumber!.Value)
+            .ToDictionary(g => g.Key, g => g.ToList());
 
         var operations = new List<PlanOperation>();
         foreach (var task in scan.Tasks.OrderBy(t => t.TaskId, StringComparer.Ordinal))
         {
-            operations.AddRange(PlanDesired(scan, config, journal, tool, task, index.GetValueOrDefault(task.TaskId) ?? [], pending.GetValueOrDefault(task.TaskId) ?? []));
+            operations.AddRange(PlanDesired(scan, config, journal, tool, task,
+                index.GetValueOrDefault(task.TaskId) ?? [],
+                pending.GetValueOrDefault(task.TaskId) ?? [],
+                pendingReopens));
         }
 
         var desired = scan.Tasks.Select(t => t.TaskId).ToHashSet(StringComparer.Ordinal);
@@ -50,7 +57,9 @@ public static class Reconciler
         {
             if (!desired.Contains(taskId))
             {
-                operations.AddRange(PlanAbsent(scan, tool, options, taskId, linked, pending.GetValueOrDefault(taskId) ?? []));
+                operations.AddRange(PlanAbsent(scan, tool, options, taskId, linked,
+                    pending.GetValueOrDefault(taskId) ?? [],
+                    pendingReopens));
             }
         }
         return new Plan(scan.Run.RunKey, scan.Run.Complete, operations);
@@ -97,7 +106,8 @@ public static class Reconciler
 
     private static IEnumerable<PlanOperation> PlanDesired(
         ScanResult scan, EngineConfig config, JournalView journal, string tool, TaskRecord task,
-        IReadOnlyList<Linked> linked, IReadOnlyList<JournalEntry> waiting)
+        IReadOnlyList<Linked> linked, IReadOnlyList<JournalEntry> waiting,
+        IReadOnlyDictionary<long, List<JournalEntry>> pendingReopens)
     {
         var key = task.ReadableKey;
         var unclear = linked.Where(l => l.Link != Link.Managed).ToList();
@@ -145,6 +155,14 @@ public static class Reconciler
         }
 
         var (issue, _, marker) = linked[0];
+        if (issue.IsOpen && pendingReopens.TryGetValue(issue.Number, out var openReopens))
+        {
+            foreach (var entry in openReopens)
+            {
+                yield return new AdoptIssue(task.TaskId, key, $"Pending reopen {entry.OpId} reached GitHub on #{issue.Number}.",
+                    entry.OpId, issue.Number, OperationKind.Reopen);
+            }
+        }
         if (IsDismissed(issue))
         {
             yield return new ReportOnly(task.TaskId, key, $"#{issue.Number} was dismissed by a person; the engine does not reopen or recreate it.", issue.Number);
@@ -185,7 +203,8 @@ public static class Reconciler
 
     private static IEnumerable<PlanOperation> PlanAbsent(
         ScanResult scan, string tool, PlanOptions options, string taskId, IReadOnlyList<Linked> linked,
-        IReadOnlyList<JournalEntry> waiting)
+        IReadOnlyList<JournalEntry> waiting,
+        IReadOnlyDictionary<long, List<JournalEntry>> pendingReopens)
     {
         // Only this scanner's issues are this scan's business; an issue whose markers are unclear is
         // reported only when this task already carries this scanner's marker.
@@ -214,6 +233,14 @@ public static class Reconciler
         {
             yield return new AdoptIssue(taskId, key, $"Pending create {entry.OpId} reached GitHub as #{issue.Number}.",
                 entry.OpId, issue.Number);
+        }
+        if (issue.IsOpen && pendingReopens.TryGetValue(issue.Number, out var openReopens))
+        {
+            foreach (var entry in openReopens)
+            {
+                yield return new AdoptIssue(taskId, key, $"Pending reopen {entry.OpId} reached GitHub on #{issue.Number}.",
+                    entry.OpId, issue.Number, OperationKind.Reopen);
+            }
         }
         if (!issue.IsOpen || IsDismissed(issue)) yield break;
         if (!scan.Run.Complete)

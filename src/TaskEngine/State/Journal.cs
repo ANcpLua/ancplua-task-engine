@@ -102,9 +102,18 @@ public sealed class Journal(string path, TimeProvider time)
 /// <summary>What the reconciler needs from the journal.</summary>
 /// <param name="PendingCreates">Creates with an unknown outcome; each blocks a new create for its task.</param>
 /// <param name="ResolvedByEngine">Issues whose last confirmed state change by the engine closed them; only these may be reopened.</param>
-public sealed record JournalView(IReadOnlyList<JournalEntry> PendingCreates, IReadOnlySet<long> ResolvedByEngine)
+/// <param name="PendingReopens">Reopens with an unknown outcome; reconciled against live GitHub state on the next sync.</param>
+public sealed record JournalView(
+    IReadOnlyList<JournalEntry> PendingCreates,
+    IReadOnlySet<long> ResolvedByEngine,
+    IReadOnlyList<JournalEntry> PendingReopens)
 {
-    public static readonly JournalView Empty = new([], new HashSet<long>());
+    public JournalView(IReadOnlyList<JournalEntry> pendingCreates, IReadOnlySet<long> resolvedByEngine)
+        : this(pendingCreates, resolvedByEngine, [])
+    {
+    }
+
+    public static readonly JournalView Empty = new([], new HashSet<long>(), []);
 
     public static JournalView From(IReadOnlyList<JournalEntry> entries)
     {
@@ -117,20 +126,26 @@ public sealed record JournalView(IReadOnlyList<JournalEntry> PendingCreates, IRe
             .ToList();
         var pending = latest.Where(e => e.Kind == OperationKind.Create && e.State is OperationState.Prepared or OperationState.Ambiguous).ToList();
         var resolved = new HashSet<long>();
+        var pendingReopens = new Dictionary<long, List<JournalEntry>>();
         foreach (var entry in latest.Where(e => e.IssueNumber is not null))
         {
+            var number = entry.IssueNumber!.Value;
             if (entry.Kind == OperationKind.Resolve && entry.State == OperationState.Confirmed)
             {
-                resolved.Add(entry.IssueNumber!.Value);
+                resolved.Add(number);
+                pendingReopens.Remove(number);
             }
-            else if (entry.Kind == OperationKind.Reopen
-                && entry.State is OperationState.Prepared or OperationState.Ambiguous or OperationState.Confirmed)
+            else if (entry.Kind == OperationKind.Reopen && entry.State == OperationState.Confirmed)
             {
-                // Fail-safe: an ambiguous or prepared reopen may have succeeded remotely, so if a person
-                // later closes the issue, the engine must not treat it as still engine-resolved.
-                resolved.Remove(entry.IssueNumber!.Value);
+                resolved.Remove(number);
+                pendingReopens.Remove(number);
+            }
+            else if (entry.Kind == OperationKind.Reopen && entry.State is OperationState.Prepared or OperationState.Ambiguous)
+            {
+                if (!pendingReopens.TryGetValue(number, out var list)) pendingReopens[number] = list = [];
+                list.Add(entry);
             }
         }
-        return new JournalView(pending, resolved);
+        return new JournalView(pending, resolved, pendingReopens.Values.SelectMany(list => list).ToList());
     }
 }

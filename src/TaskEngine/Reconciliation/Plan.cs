@@ -18,8 +18,9 @@ public sealed record ReopenIssue(string TaskId, string ReadableKey, string Reaso
 public sealed record ResolveIssue(string TaskId, string ReadableKey, string Reason, long Number, string Body, string ExpectedSnapshot)
     : PlanOperation(TaskId, ReadableKey, Reason);
 
-/// <summary>A pending create whose issue now exists: record it in the journal, no remote write.</summary>
-public sealed record AdoptIssue(string TaskId, string ReadableKey, string Reason, string OpId, long Number)
+/// <summary>A pending create or reopen whose effect is observed on GitHub: record it in the journal, no remote write.</summary>
+public sealed record AdoptIssue(string TaskId, string ReadableKey, string Reason, string OpId, long Number,
+    State.OperationKind Kind = State.OperationKind.Create)
     : PlanOperation(TaskId, ReadableKey, Reason);
 
 public sealed record NoChange(string TaskId, string ReadableKey, string Reason, long? Number)

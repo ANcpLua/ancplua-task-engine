@@ -44,8 +44,9 @@ public sealed class SyncApplier(IIssueStore store, Journal journal)
 
     private ApplyResult Adopt(AdoptIssue adopt)
     {
-        journal.Append(adopt.OpId, adopt.TaskId, OperationKind.Create, OperationState.Confirmed, adopt.Number, "adopted after reconciliation");
-        return new ApplyResult(adopt, ApplyOutcome.Done, $"Recorded #{adopt.Number} for the pending create.", adopt.Number);
+        journal.Append(adopt.OpId, adopt.TaskId, adopt.Kind, OperationState.Confirmed, adopt.Number, "adopted after reconciliation");
+        var what = adopt.Kind == OperationKind.Reopen ? "reopen" : "create";
+        return new ApplyResult(adopt, ApplyOutcome.Done, $"Recorded #{adopt.Number} for the pending {what}.", adopt.Number);
     }
 
     private async Task<ApplyResult> CreateAsync(CreateIssue create, CancellationToken cancellationToken)
@@ -112,8 +113,8 @@ public sealed class SyncApplier(IIssueStore store, Journal journal)
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            // Updates and resolves are planned again from current issue state; an ambiguous reopen clears
-            // ResolvedByEngine in JournalView so a later manual close is never overwritten.
+            // Updates, reopens, and resolves reconcile from current issue state on the next sync:
+            // an open issue confirms a pending reopen, while a still-closed issue plans the reopen again.
             journal.Append(opId, operation.TaskId, kind, OperationState.Ambiguous, number, e.Message);
             return new ApplyResult(operation, ApplyOutcome.Ambiguous, $"Unknown outcome ({e.Message}); the next sync plans it again.", number);
         }
