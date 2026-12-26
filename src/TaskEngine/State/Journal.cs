@@ -81,61 +81,81 @@ public sealed class JournalView(
     public static JournalView From(ImmutableArray<JournalEntry> entries)
     {
         var latest = LatestByLastEntry(entries);
-        var pending = ImmutableArray.CreateBuilder<JournalEntry>();
-        var resolved = ImmutableHashSet.CreateBuilder<long>();
-        var pendingReopens = new Dictionary<long, List<JournalEntry>>();
-        var pendingReopenOrder = new List<long>();
+        var pending = latest.Where(IsPendingCreate).ToImmutableArray();
+        var byIssue = EntriesWithIssueNumber(latest);
+        return new JournalView(pending, ResolvedIssues(byIssue), OpenReopens(byIssue));
+    }
 
+    private static bool IsPendingCreate(JournalEntry entry) =>
+        entry.Kind == OperationKind.Create
+        && entry.State is OperationState.Prepared or OperationState.Ambiguous;
+
+    private static bool IsResolutionDecision(JournalEntry entry) =>
+        entry.State == OperationState.Confirmed
+        && entry.Kind is OperationKind.Resolve or OperationKind.Reopen;
+
+    private static bool IsPendingReopen(JournalEntry entry) =>
+        entry.Kind == OperationKind.Reopen
+        && entry.State is OperationState.Prepared or OperationState.Ambiguous;
+
+    private static ImmutableArray<(long Number, JournalEntry Entry)> EntriesWithIssueNumber(ImmutableArray<JournalEntry> latest)
+    {
+        var result = ImmutableArray.CreateBuilder<(long Number, JournalEntry Entry)>();
         foreach (var entry in latest)
         {
-            if (entry.Kind == OperationKind.Create && entry.State is OperationState.Prepared or OperationState.Ambiguous)
-            {
-                pending.Add(entry);
-            }
-
             switch (entry.IssueNumber)
             {
                 case Some<long> { Value: var number }:
-                    if (entry.Kind == OperationKind.Resolve && entry.State == OperationState.Confirmed)
-                    {
-                        resolved.Add(number);
-                        if (pendingReopens.Remove(number))
-                        {
-                            pendingReopenOrder.Remove(number);
-                        }
-                    }
-                    else if (entry.Kind == OperationKind.Reopen && entry.State == OperationState.Confirmed)
-                    {
-                        resolved.Remove(number);
-                        if (pendingReopens.Remove(number))
-                        {
-                            pendingReopenOrder.Remove(number);
-                        }
-                    }
-                    else if (entry.Kind == OperationKind.Reopen && entry.State is OperationState.Prepared or OperationState.Ambiguous)
-                    {
-                        if (!pendingReopens.TryGetValue(number, out var list))
-                        {
-                            list = [];
-                            pendingReopens[number] = list;
-                            pendingReopenOrder.Add(number);
-                        }
-                        list.Add(entry);
-                    }
+                    result.Add((number, entry));
                     break;
                 case None:
                     break;
             }
         }
+        return result.ToImmutable();
+    }
 
-        var reopens = ImmutableArray.CreateBuilder<JournalEntry>();
-        foreach (var number in pendingReopenOrder)
+    private static ImmutableHashSet<long> ResolvedIssues(ImmutableArray<(long Number, JournalEntry Entry)> byIssue) =>
+        byIssue.GroupBy(static item => item.Number)
+            .Where(static group => LastConfirmedKind(group) == OperationKind.Resolve)
+            .Select(static group => group.Key)
+            .ToImmutableHashSet();
+
+    private static OperationKind LastConfirmedKind(IEnumerable<(long Number, JournalEntry Entry)> entries)
+    {
+        var kind = OperationKind.Update;
+        foreach (var (_, entry) in entries)
         {
-            if (pendingReopens.TryGetValue(number, out var list))
+            if (IsResolutionDecision(entry))
             {
-                reopens.AddRange(list);
+                kind = entry.Kind;
             }
         }
-        return new JournalView(pending.ToImmutable(), resolved.ToImmutable(), reopens.ToImmutable());
+        return kind;
+    }
+
+    private static ImmutableDictionary<long, int> LastConfirmedIndices(ImmutableArray<(long Number, JournalEntry Entry)> byIssue)
+    {
+        var lastConfirmed = ImmutableDictionary.CreateBuilder<long, int>();
+        for (var i = 0; i < byIssue.Length; i++)
+        {
+            if (IsResolutionDecision(byIssue[i].Entry))
+            {
+                lastConfirmed[byIssue[i].Number] = i;
+            }
+        }
+        return lastConfirmed.ToImmutable();
+    }
+
+    private static ImmutableArray<JournalEntry> OpenReopens(ImmutableArray<(long Number, JournalEntry Entry)> byIssue)
+    {
+        var lastConfirmed = LastConfirmedIndices(byIssue);
+        return byIssue
+            .Select(static (item, index) => (item.Number, item.Entry, Index: index))
+            .Where(item => IsPendingReopen(item.Entry)
+                && (!lastConfirmed.TryGetValue(item.Number, out var confirmedAt) || item.Index > confirmedAt))
+            .GroupBy(static item => item.Number)
+            .SelectMany(static group => group.Select(static item => item.Entry))
+            .ToImmutableArray();
     }
 }
