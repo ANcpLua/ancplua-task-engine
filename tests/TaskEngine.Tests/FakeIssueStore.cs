@@ -1,4 +1,7 @@
+using System.Collections.Immutable;
+using Ancplua.TaskEngine.Core.GitHub;
 using Ancplua.TaskEngine.GitHub;
+using Fprog;
 
 namespace Ancplua.TaskEngine.Tests;
 
@@ -41,16 +44,22 @@ internal sealed class FakeIssueStore : IIssueStore
         issues[index] = change(issues[index]);
     }
 
-    public Task<IReadOnlyList<RemoteIssue>> ListAsync(CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<RemoteIssue>>(issues.ToList());
+    public Task<ImmutableArray<RemoteIssue>> ListAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<ImmutableArray<RemoteIssue>>([.. issues]);
 
     public Task<RemoteIssue> GetAsync(long number, CancellationToken cancellationToken) =>
         Task.FromResult(issues.Single(i => i.Number == number));
 
-    public Task<RemoteIssue> CreateAsync(string title, string body, IReadOnlyList<string> labels, CancellationToken cancellationToken)
+    public Task<RemoteIssue> CreateAsync(string title, string body, ImmutableArray<string> labels, CancellationToken cancellationToken)
     {
         var fault = NextFault();
-        var issue = new RemoteIssue(issues.Count == 0 ? 1 : issues.Max(i => i.Number) + 1, "open", null, title, body, labels);
+        var issue = new RemoteIssue(
+            issues.Count == 0 ? 1 : issues.Max(i => i.Number) + 1,
+            "open",
+            new None(),
+            title,
+            new Some<string>(body),
+            labels);
         return Write(fault, () =>
         {
             Creates++;
@@ -67,12 +76,16 @@ internal sealed class FakeIssueStore : IIssueStore
             Updates++;
             var index = issues.FindIndex(i => i.Number == number);
             var current = issues[index];
-            var updated = current with
-            {
-                Body = body,
-                State = state ?? current.State,
-                StateReason = state == "open" ? "reopened" : stateReason ?? current.StateReason,
-            };
+            Option<string> nextReason = state == "open"
+                ? new Some<string>("reopened")
+                : stateReason is not null ? new Some<string>(stateReason) : current.StateReason;
+            var updated = new RemoteIssue(
+                current.Number,
+                state ?? current.State,
+                nextReason,
+                current.Title,
+                new Some<string>(body),
+                current.Labels);
             issues[index] = updated;
             return updated;
         });

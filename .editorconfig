@@ -19,5 +19,11 @@ indent_size = 4
 # 29 of the 30 C# files declare a file-scoped namespace (Program.cs has none, counted 2026-12-11); the suffix makes Rider's ArrangeNamespaceBody a warning, so a block-scoped one fails the gate. The set has IDE0161 off and nothing for ArrangeNamespaceBody.
 csharp_style_namespace_declarations = file_scoped:warning
 
+# Union exhaustiveness and empty-union findings fail the build across the solution.
+dotnet_analyzer_diagnostic.category-Unions.severity = error
+
+# SHA256.HashData is a pure deterministic byte-to-digest function, verified zero-effect by `ref effects --pure`.
+fprog_pure_apis = System.Security.Cryptography.SHA256
+
 [*.md]
 trim_trailing_whitespace = false

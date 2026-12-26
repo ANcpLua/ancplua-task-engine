@@ -33,6 +33,11 @@ jobs:
       # and runs the pinned jb, and fails on a warning or an error of either engine.
       - run: dotnet tool restore
       - run: dotnet tool run ref warnings ancplua-task-engine.slnx --gate -c Debug
+      # Functional core proof on the Release build that ships: zero effects under Ancplua.TaskEngine.Core.*
+      # and no assembly-level FP0901 suppression in source.
+      - run: dotnet build ancplua-task-engine.slnx -c Release -warnaserror
+      - run: dotnet tool run ref effects src/TaskEngine/bin/Release/net11.0/Ancplua.TaskEngine.dll src/TaskEngine.Cli/bin/Release/net11.0/task-engine.dll --type 'Ancplua.TaskEngine.Core.*' --pure
+      - run: '! git grep -n ''"FP0901'' -- ''*.cs'''
 
   extension:
     name: Extension (Bun, Chromium)

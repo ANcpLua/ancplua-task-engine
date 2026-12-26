@@ -1,10 +1,44 @@
-using System.Collections;
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json.Nodes;
+using System.Text.Unicode;
+using Fprog;
 
-namespace Ancplua.TaskEngine.Canonical;
+namespace Ancplua.TaskEngine.Core.Canonical;
+
+/// <summary>A value representable in canonical JSON: null, string, boolean, integer, array or string-keyed object.</summary>
+public closed class CanonicalValue;
+
+public sealed class CanonicalNull : CanonicalValue
+{
+    public static readonly CanonicalNull Instance = new();
+}
+
+public sealed class CanonicalString(string value) : CanonicalValue
+{
+    public string Value { get; } = value;
+}
+
+public sealed class CanonicalBool(bool value) : CanonicalValue
+{
+    public bool Value { get; } = value;
+}
+
+public sealed class CanonicalInt(long value) : CanonicalValue
+{
+    public long Value { get; } = value;
+}
+
+public sealed class CanonicalArray(ImmutableArray<CanonicalValue> items) : CanonicalValue
+{
+    public ImmutableArray<CanonicalValue> Items { get; } = items;
+}
+
+public sealed class CanonicalObject(ImmutableDictionary<string, CanonicalValue> properties) : CanonicalValue
+{
+    public ImmutableDictionary<string, CanonicalValue> Properties { get; } = properties;
+}
 
 /// <summary>
 /// The canonical encoding every identity hash is computed over (docs/architecture.md, "Identity"):
@@ -14,81 +48,81 @@ namespace Ancplua.TaskEngine.Canonical;
 /// </summary>
 public static class CanonicalJson
 {
-    private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+    public static CanonicalValue Array(params CanonicalValue[] items) => new CanonicalArray([.. items]);
 
-    /// <summary>Encodes strings, booleans, integers, null, sequences and string-keyed maps.</summary>
-    public static byte[] Encode(object? value)
+    public static CanonicalValue OptionalString(Option<string> value) => value switch
     {
-        var builder = new StringBuilder();
-        Write(builder, value);
-        return StrictUtf8.GetBytes(builder.ToString());
+        Some<string> some => new CanonicalString(some.Value),
+        None => CanonicalNull.Instance,
+    };
+
+    public static CanonicalValue OptionalInt(Option<int> value) => value switch
+    {
+        Some<int> some => new CanonicalInt(some.Value),
+        None => CanonicalNull.Instance,
+    };
+
+    /// <summary>Encodes a <see cref="CanonicalValue"/> as strict UTF-8 bytes; rejects lone surrogates.</summary>
+    public static Result<ImmutableArray<byte>, string> Encode(CanonicalValue value)
+    {
+        var text = Format(value);
+        if (!Utf16.IsValid(text))
+        {
+            return new Error<string>("Canonical JSON text contains an unpaired UTF-16 surrogate.");
+        }
+        return new Ok<ImmutableArray<byte>>([.. Encoding.UTF8.GetBytes(text)]);
     }
 
     /// <summary>Lowercase hex SHA-256 of the canonical encoding.</summary>
-    public static string Hash(object? value) => Convert.ToHexStringLower(SHA256.HashData(Encode(value)));
-
-    /// <summary>Converts parsed JSON into the value shapes <see cref="Encode"/> accepts.</summary>
-    public static object? FromNode(JsonNode? node) => node switch
+    public static Result<string, string> Hash(CanonicalValue value) => Encode(value) switch
     {
-        null => null,
-        JsonObject obj => obj.ToDictionary(p => p.Key, p => FromNode(p.Value), StringComparer.Ordinal),
-        JsonArray array => array.Select(FromNode).ToList(),
-        JsonValue value when value.TryGetValue(out string? s) => s,
-        JsonValue value when value.TryGetValue(out bool b) => b,
-        JsonValue value when value.TryGetValue(out long l) => l,
-        _ => throw new FormatException($"Canonical JSON allows strings, booleans, integers and null, not '{node.ToJsonString()}'."),
+        Ok<ImmutableArray<byte>> ok => new Ok<string>(Convert.ToHexStringLower(SHA256.HashData(ok.Value.AsSpan()))),
+        Error<string> error => new Error<string>(error.Reason),
     };
 
-    private static void Write(StringBuilder builder, object? value)
+    public static string Format(CanonicalValue value) => value switch
     {
-        switch (value)
+        CanonicalNull => "null",
+        CanonicalString s => FormatString(s.Value),
+        CanonicalBool b => b.Value ? "true" : "false",
+        CanonicalInt n => n.Value.ToString(CultureInfo.InvariantCulture),
+        CanonicalArray a => FormatArray(a.Items),
+        CanonicalObject o => FormatObject(o.Properties),
+    };
+
+    private static string FormatArray(ImmutableArray<CanonicalValue> items)
+    {
+        var builder = new StringBuilder();
+        builder.Append('[');
+        for (var i = 0; i < items.Length; i++)
         {
-            case null:
-                builder.Append("null");
-                break;
-            case string text:
-                WriteString(builder, text);
-                break;
-            case bool flag:
-                builder.Append(flag ? "true" : "false");
-                break;
-            case int number:
-                builder.Append(number.ToString(CultureInfo.InvariantCulture));
-                break;
-            case long number:
-                builder.Append(number.ToString(CultureInfo.InvariantCulture));
-                break;
-            case IReadOnlyDictionary<string, object?> map:
-                builder.Append('{');
-                var first = true;
-                foreach (var key in map.Keys.Order(StringComparer.Ordinal))
-                {
-                    if (!first) builder.Append(',');
-                    first = false;
-                    WriteString(builder, key);
-                    builder.Append(':');
-                    Write(builder, map[key]);
-                }
-                builder.Append('}');
-                break;
-            case IEnumerable sequence:
-                builder.Append('[');
-                var firstItem = true;
-                foreach (var item in sequence)
-                {
-                    if (!firstItem) builder.Append(',');
-                    firstItem = false;
-                    Write(builder, item);
-                }
-                builder.Append(']');
-                break;
-            default:
-                throw new ArgumentException($"Canonical JSON cannot encode a value of type {value.GetType().Name}.", nameof(value));
+            if (i > 0) builder.Append(',');
+            builder.Append(Format(items[i]));
         }
+        builder.Append(']');
+        return builder.ToString();
     }
 
-    private static void WriteString(StringBuilder builder, string text)
+    private static string FormatObject(ImmutableDictionary<string, CanonicalValue> map)
     {
+        var builder = new StringBuilder();
+        builder.Append('{');
+        var first = true;
+        foreach (var pair in map.OrderBy(p => p.Key, StringComparer.Ordinal))
+        {
+            if (!first) builder.Append(',');
+            first = false;
+            builder.Append(FormatString(pair.Key));
+            builder.Append(':');
+            builder.Append(Format(pair.Value));
+        }
+        builder.Append('}');
+        return builder.ToString();
+    }
+
+    private static string FormatString(string text)
+    {
+        var builder = new StringBuilder(text.Length + 2);
         builder.Append('"');
         foreach (var c in text)
         {
@@ -109,5 +143,6 @@ public static class CanonicalJson
             }
         }
         builder.Append('"');
+        return builder.ToString();
     }
 }

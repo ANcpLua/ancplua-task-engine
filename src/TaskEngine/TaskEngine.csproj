@@ -1,9 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <RootNamespace>Ancplua.TaskEngine</RootNamespace>
+        <RootNamespace>Ancplua.TaskEngine.Core</RootNamespace>
         <AssemblyName>Ancplua.TaskEngine</AssemblyName>
+        <DefineConstants>$(DefineConstants);FPROG_TYPES</DefineConstants>
     </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="ANcpLua.Fprog.Analyzers" Version="0.18.0" PrivateAssets="all" />
+    </ItemGroup>
 
     <ItemGroup>
         <InternalsVisibleTo Include="Ancplua.TaskEngine.Tests" />

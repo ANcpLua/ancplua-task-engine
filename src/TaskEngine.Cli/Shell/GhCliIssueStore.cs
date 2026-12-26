@@ -1,8 +1,11 @@
+using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Ancplua.TaskEngine.Model;
+using Ancplua.TaskEngine.Core.GitHub;
+using Ancplua.TaskEngine.Core.Model;
+using Fprog;
 
 namespace Ancplua.TaskEngine.GitHub;
 
@@ -17,12 +20,14 @@ public sealed partial class GhCliIssueStore(RepositoryRef repository, TimeSpan t
 
     private string IssuesPath => $"repos/{repository.FullName}/issues";
 
-    public async Task<IReadOnlyList<RemoteIssue>> ListAsync(CancellationToken cancellationToken)
+    public async Task<ImmutableArray<RemoteIssue>> ListAsync(CancellationToken cancellationToken)
     {
-        // Oldest first: an issue created while the pages are read lands on the last page instead of
-        // shifting every page and hiding one issue between two pages.
         var output = await RunReadAsync(["api", "--paginate", "--slurp", $"{IssuesPath}?state=all&per_page=100&sort=created&direction=asc"], cancellationToken);
-        return IssueJson.ParseList(output, $"gh api {IssuesPath}");
+        return IssueJson.ParseList(output, $"gh api {IssuesPath}") switch
+        {
+            Ok<ImmutableArray<RemoteIssue>> ok => ok.Value,
+            Error<string> error => throw new EngineException(error.Reason),
+        };
     }
 
     public async Task<long> RepositoryIdAsync(CancellationToken cancellationToken)
@@ -34,14 +39,22 @@ public sealed partial class GhCliIssueStore(RepositoryRef repository, TimeSpan t
     public async Task<RemoteIssue> GetAsync(long number, CancellationToken cancellationToken)
     {
         var output = await RunReadAsync(["api", $"{IssuesPath}/{number}"], cancellationToken);
-        return IssueJson.ParseOne(output, $"gh api {IssuesPath}/{number}");
+        return IssueJson.ParseOne(output, $"gh api {IssuesPath}/{number}") switch
+        {
+            Ok<RemoteIssue> ok => ok.Value,
+            Error<string> error => throw new EngineException(error.Reason),
+        };
     }
 
-    public async Task<RemoteIssue> CreateAsync(string title, string body, IReadOnlyList<string> labels, CancellationToken cancellationToken)
+    public async Task<RemoteIssue> CreateAsync(string title, string body, ImmutableArray<string> labels, CancellationToken cancellationToken)
     {
         var payload = JsonSerializer.Serialize(new Dictionary<string, object> { ["title"] = title, ["body"] = body, ["labels"] = labels });
         var output = await RunWriteAsync(["api", "-X", "POST", IssuesPath, "--input", "-"], payload, cancellationToken);
-        return IssueJson.ParseOne(output, $"gh api POST {IssuesPath}");
+        return IssueJson.ParseOne(output, $"gh api POST {IssuesPath}") switch
+        {
+            Ok<RemoteIssue> ok => ok.Value,
+            Error<string> error => throw new EngineException(error.Reason),
+        };
     }
 
     public async Task<RemoteIssue> UpdateAsync(long number, string body, string? state, string? stateReason, CancellationToken cancellationToken)
@@ -50,7 +63,11 @@ public sealed partial class GhCliIssueStore(RepositoryRef repository, TimeSpan t
         if (state is not null) fields["state"] = state;
         if (stateReason is not null) fields["state_reason"] = stateReason;
         var output = await RunWriteAsync(["api", "-X", "PATCH", $"{IssuesPath}/{number}", "--input", "-"], JsonSerializer.Serialize(fields), cancellationToken);
-        return IssueJson.ParseOne(output, $"gh api PATCH {IssuesPath}/{number}");
+        return IssueJson.ParseOne(output, $"gh api PATCH {IssuesPath}/{number}") switch
+        {
+            Ok<RemoteIssue> ok => ok.Value,
+            Error<string> error => throw new EngineException(error.Reason),
+        };
     }
 
     /// <summary>Reads the repository's numeric id, for <c>task-engine init</c>.</summary>
@@ -122,7 +139,6 @@ public sealed partial class GhCliIssueStore(RepositoryRef repository, TimeSpan t
         var stdout = process.StandardOutput.ReadToEndAsync(cancellationToken);
         var stderr = process.StandardError.ReadToEndAsync(cancellationToken);
 
-        // The deadline covers sending the request body too: a gh that never reads must not hang the sync.
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(timeout);
         try

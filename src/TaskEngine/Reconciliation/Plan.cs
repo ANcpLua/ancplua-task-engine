@@ -1,46 +1,123 @@
-namespace Ancplua.TaskEngine.Reconciliation;
+using System.Collections.Immutable;
+using Ancplua.TaskEngine.Core.State;
+using Fprog;
+
+namespace Ancplua.TaskEngine.Core.Reconciliation;
 
 /// <summary>One decision of the reconciler for one task (docs/architecture.md, "Reconciliation").</summary>
-public closed record PlanOperation(string TaskId, string ReadableKey, string Reason);
+public closed class PlanOperation(string taskId, string readableKey, string reason)
+{
+    public string TaskId { get; } = taskId;
+    public string ReadableKey { get; } = readableKey;
+    public string Reason { get; } = reason;
+}
 
 /// <summary>No issue exists and no create is pending: create it, once.</summary>
-public sealed record CreateIssue(string TaskId, string ReadableKey, string Reason, string Title, string Body, IReadOnlyList<string> Labels)
-    : PlanOperation(TaskId, ReadableKey, Reason);
+public sealed class CreateIssue(
+    string taskId, string readableKey, string reason, string title, string body, ImmutableArray<string> labels)
+    : PlanOperation(taskId, readableKey, reason)
+{
+    public string Title { get; } = title;
+    public string Body { get; } = body;
+    public ImmutableArray<string> Labels { get; } = labels;
+}
 
-/// <summary>Replace the managed section; <paramref name="ExpectedSnapshot"/> guards against any change to the issue since the plan.</summary>
-public sealed record UpdateIssue(string TaskId, string ReadableKey, string Reason, long Number, string Body, string ExpectedSnapshot)
-    : PlanOperation(TaskId, ReadableKey, Reason);
+/// <summary>Replace the managed section; <paramref name="expectedSnapshot"/> guards against any change to the issue since the plan.</summary>
+public sealed class UpdateIssue(
+    string taskId, string readableKey, string reason, long number, string body, string expectedSnapshot)
+    : PlanOperation(taskId, readableKey, reason)
+{
+    public long Number { get; } = number;
+    public string Body { get; } = body;
+    public string ExpectedSnapshot { get; } = expectedSnapshot;
+}
 
-public sealed record ReopenIssue(string TaskId, string ReadableKey, string Reason, long Number, string Body, string ExpectedSnapshot)
-    : PlanOperation(TaskId, ReadableKey, Reason);
+public sealed class ReopenIssue(
+    string taskId, string readableKey, string reason, long number, string body, string expectedSnapshot)
+    : PlanOperation(taskId, readableKey, reason)
+{
+    public long Number { get; } = number;
+    public string Body { get; } = body;
+    public string ExpectedSnapshot { get; } = expectedSnapshot;
+}
 
 /// <summary>Close as completed. Planned only for a complete scan and with <c>--resolve</c>.</summary>
-public sealed record ResolveIssue(string TaskId, string ReadableKey, string Reason, long Number, string Body, string ExpectedSnapshot)
-    : PlanOperation(TaskId, ReadableKey, Reason);
+public sealed class ResolveIssue(
+    string taskId, string readableKey, string reason, long number, string body, string expectedSnapshot)
+    : PlanOperation(taskId, readableKey, reason)
+{
+    public long Number { get; } = number;
+    public string Body { get; } = body;
+    public string ExpectedSnapshot { get; } = expectedSnapshot;
+}
 
 /// <summary>A pending create or reopen whose effect is observed on GitHub: record it in the journal, no remote write.</summary>
-public sealed record AdoptIssue(string TaskId, string ReadableKey, string Reason, string OpId, long Number,
-    State.OperationKind Kind = State.OperationKind.Create)
-    : PlanOperation(TaskId, ReadableKey, Reason);
+public sealed class AdoptIssue(
+    string taskId, string readableKey, string reason, string opId, long number, OperationKind kind = OperationKind.Create)
+    : PlanOperation(taskId, readableKey, reason)
+{
+    public string OpId { get; } = opId;
+    public long Number { get; } = number;
+    public OperationKind Kind { get; } = kind;
+}
 
-public sealed record NoChange(string TaskId, string ReadableKey, string Reason, long? Number)
-    : PlanOperation(TaskId, ReadableKey, Reason);
+public sealed class NoChange(string taskId, string readableKey, string reason, Option<long> number)
+    : PlanOperation(taskId, readableKey, reason)
+{
+    public Option<long> Number { get; } = number;
+}
 
 /// <summary>Something a person should look at; the engine writes nothing for this task.</summary>
-public sealed record ReportOnly(string TaskId, string ReadableKey, string Reason, long? Number)
-    : PlanOperation(TaskId, ReadableKey, Reason);
+public sealed class ReportOnly(string taskId, string readableKey, string reason, Option<long> number)
+    : PlanOperation(taskId, readableKey, reason)
+{
+    public Option<long> Number { get; } = number;
+}
 
 /// <summary>The engine cannot decide safely: duplicate markers or a person's edit to the managed section.</summary>
-public sealed record Conflict(string TaskId, string ReadableKey, string Reason, IReadOnlyList<long> Numbers)
-    : PlanOperation(TaskId, ReadableKey, Reason);
+public sealed class Conflict(string taskId, string readableKey, string reason, ImmutableArray<long> numbers)
+    : PlanOperation(taskId, readableKey, reason)
+{
+    public ImmutableArray<long> Numbers { get; } = numbers;
+}
 
 /// <summary>A create whose outcome is unknown and whose issue was not found: a person resolves it.</summary>
-public sealed record Blocked(string TaskId, string ReadableKey, string Reason, string OpId)
-    : PlanOperation(TaskId, ReadableKey, Reason);
-
-public sealed record Plan(string RunKey, bool ScanComplete, IReadOnlyList<PlanOperation> Operations)
+public sealed class Blocked(string taskId, string readableKey, string reason, string opId)
+    : PlanOperation(taskId, readableKey, reason)
 {
-    public bool HasWrites => Operations.Any(o => o is CreateIssue or UpdateIssue or ReopenIssue or ResolveIssue);
+    public string OpId { get; } = opId;
+}
 
-    public bool NeedsAttention => Operations.Any(o => o is Conflict or Blocked);
+public enum ApplyOutcome
+{
+    Done,
+    Skipped,
+    Conflict,
+    Failed,
+    Ambiguous,
+}
+
+public sealed record ApplyResult(PlanOperation Operation, ApplyOutcome Outcome, string Message, Option<long> Number);
+
+public sealed class Plan(string runKey, bool scanComplete, ImmutableArray<PlanOperation> operations)
+{
+    public string RunKey { get; } = runKey;
+    public bool ScanComplete { get; } = scanComplete;
+    public ImmutableArray<PlanOperation> Operations { get; } = operations;
+
+    public bool HasWrites => Operations.Any(IsWrite);
+
+    public bool NeedsAttention => Operations.Any(IsAttention);
+
+    private static bool IsWrite(PlanOperation operation) => operation switch
+    {
+        CreateIssue or UpdateIssue or ReopenIssue or ResolveIssue => true,
+        AdoptIssue or NoChange or ReportOnly or Conflict or Blocked => false,
+    };
+
+    private static bool IsAttention(PlanOperation operation) => operation switch
+    {
+        Conflict or Blocked => true,
+        CreateIssue or UpdateIssue or ReopenIssue or ResolveIssue or AdoptIssue or NoChange or ReportOnly => false,
+    };
 }

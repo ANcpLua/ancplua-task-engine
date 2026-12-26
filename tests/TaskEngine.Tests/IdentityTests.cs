@@ -1,7 +1,12 @@
+using System.Collections.Immutable;
 using System.Text;
-using Ancplua.TaskEngine.Canonical;
-using Ancplua.TaskEngine.Config;
-using Ancplua.TaskEngine.Rendering;
+using Ancplua.TaskEngine.Core.Canonical;
+using Ancplua.TaskEngine.Core.Config;
+using Ancplua.TaskEngine.Core.Discovery;
+using Ancplua.TaskEngine.Core.Import;
+using Ancplua.TaskEngine.Core.Model;
+using Ancplua.TaskEngine.Core.Rendering;
+using Fprog;
 
 namespace Ancplua.TaskEngine.Tests;
 
@@ -13,28 +18,37 @@ public sealed class CanonicalJsonTests
     [TestMethod]
     public void Array_vector_matches_independent_hash()
     {
-        object?[] value = ["task:v1", "github.com/1", "FP0302", "unsafe-guard-acceptance", ""];
+        var value = CanonicalJson.Array(
+            new CanonicalString("task:v1"),
+            new CanonicalString("github.com/1"),
+            new CanonicalString("FP0302"),
+            new CanonicalString("unsafe-guard-acceptance"),
+            new CanonicalString(""));
 
-        Assert.AreEqual("""["task:v1","github.com/1","FP0302","unsafe-guard-acceptance",""]""", Encoding.UTF8.GetString(CanonicalJson.Encode(value)));
-        Assert.AreEqual("f1b5165a4840686dce7f46da2a8040bb0265d370a8b678c9f0eccfbc227b433a", CanonicalJson.Hash(value));
+        Assert.AreEqual(
+            """["task:v1","github.com/1","FP0302","unsafe-guard-acceptance",""]""",
+            Encoding.UTF8.GetString(TestData.Unwrap(CanonicalJson.Encode(value)).AsSpan()));
+        Assert.AreEqual(
+            "f1b5165a4840686dce7f46da2a8040bb0265d370a8b678c9f0eccfbc227b433a",
+            TestData.Unwrap(CanonicalJson.Hash(value)));
     }
 
     [TestMethod]
     public void Object_keys_sort_by_utf16_code_units_and_strings_escape_only_what_json_requires()
     {
-        var value = new Dictionary<string, object?>
-        {
-            ["b"] = "x\"\\\u0001\né😀",
-            ["😀"] = "emoji key",
-            ["a"] = new object?[] { true, null, -7L },
-            ["é"] = false,
-            ["Z"] = 1,
-        };
+        var value = new CanonicalObject(ImmutableDictionary<string, CanonicalValue>.Empty
+            .Add("b", new CanonicalString("x\"\\\u0001\né😀"))
+            .Add("😀", new CanonicalString("emoji key"))
+            .Add("a", CanonicalJson.Array(new CanonicalBool(true), CanonicalNull.Instance, new CanonicalInt(-7L)))
+            .Add("é", new CanonicalBool(false))
+            .Add("Z", new CanonicalInt(1)));
 
         Assert.AreEqual(
             "{\"Z\":1,\"a\":[true,null,-7],\"b\":\"x\\\"\\\\\\u0001\\u000aé😀\",\"é\":false,\"😀\":\"emoji key\"}",
-            Encoding.UTF8.GetString(CanonicalJson.Encode(value)));
-        Assert.AreEqual("ca1aa35d146c2531798444e7902307a1940c0361c76f1a02adee910b9dfcdb5f", CanonicalJson.Hash(value));
+            Encoding.UTF8.GetString(TestData.Unwrap(CanonicalJson.Encode(value)).AsSpan()));
+        Assert.AreEqual(
+            "ca1aa35d146c2531798444e7902307a1940c0361c76f1a02adee910b9dfcdb5f",
+            TestData.Unwrap(CanonicalJson.Hash(value)));
     }
 
     [TestMethod]
@@ -42,15 +56,17 @@ public sealed class CanonicalJsonTests
     {
         var node = System.Text.Json.Nodes.JsonNode.Parse("""{"x":1.5}""");
 
-        Assert.Throws<FormatException>(() => CanonicalJson.FromNode(node));
+        var error = TestData.ExpectError(EngineJson.FromJsonNode(node));
+        Assert.Contains("1.5", error);
     }
 
     [TestMethod]
     public void Lone_surrogates_are_rejected()
     {
-        object?[] value = ["\ud83d"];
+        var value = CanonicalJson.Array(new CanonicalString("\ud83d"));
 
-        Assert.Throws<System.Text.EncoderFallbackException>(() => CanonicalJson.Encode(value));
+        var error = TestData.ExpectError(CanonicalJson.Encode(value));
+        Assert.Contains("surrogate", error);
     }
 }
 
@@ -66,14 +82,16 @@ public sealed class TaskIdentityTests
         var second = TestData.Build(findings);
 
         Assert.AreEqual(first.Run.RunKey, second.Run.RunKey);
-        Assert.AreEqual(EngineJson.Serialize(TaskRenderer.Export(first, first.Tasks)), EngineJson.Serialize(TaskRenderer.Export(second, second.Tasks)));
+        Assert.AreEqual(
+            EngineJson.SerializeExport(TaskRenderer.Export(first, first.Tasks, EngineInfo.Generator)),
+            EngineJson.SerializeExport(TaskRenderer.Export(second, second.Tasks, EngineInfo.Generator)));
     }
 
     [TestMethod]
     public void A_configured_title_does_not_change_the_task_id()
     {
         var findings = new[] { TestData.Finding() };
-        var titled = TestData.Config(rules: new Dictionary<string, RuleConfig> { ["FP0302"] = new(Title: "A better title") });
+        var titled = TestData.Config(rules: new Dictionary<string, RuleConfig> { ["FP0302"] = TestData.Rule(title: "A better title") });
 
         var plain = Assert.ContainsSingle(TestData.Build(findings).Tasks);
         var renamed = Assert.ContainsSingle(TestData.Build(findings, config: titled).Tasks);
@@ -145,8 +163,16 @@ public sealed class TaskIdentityTests
     [TestMethod]
     public void The_order_a_scanner_emits_findings_in_changes_nothing()
     {
-        var a = TestData.Finding(line: 10, anchor: null) with { Severity = Model.Severity.Error, Location = new Model.SourceLocation("src/A.cs", 10, 5, 10, 20) };
-        var b = TestData.Finding(line: 10, anchor: null) with { Severity = Model.Severity.Warning, Location = new Model.SourceLocation("src/A.cs", 10, 5, 11, 2) };
+        var a = TestData.Finding(line: 10, anchor: null) with
+        {
+            Severity = Severity.Error,
+            Location = new SourceLocation("src/A.cs", 10, new Some<int>(5), new Some<int>(10), new Some<int>(20)),
+        };
+        var b = TestData.Finding(line: 10, anchor: null) with
+        {
+            Severity = Severity.Warning,
+            Location = new SourceLocation("src/A.cs", 10, new Some<int>(5), new Some<int>(11), new Some<int>(2)),
+        };
 
         var forward = Assert.ContainsSingle(TestData.Build([a, b]).Tasks);
         var backward = Assert.ContainsSingle(TestData.Build([b, a]).Tasks);
@@ -160,10 +186,13 @@ public sealed class TaskIdentityTests
     {
         var findings = new[] { TestData.Finding(ruleId: "CA2000") };
         var first = TestData.Scan(findings);
-        var second = first with { Report = first.Report with { Tool = new Model.ToolRef("another-analyzer", "1.0.0") } };
+        var r = first.Report;
+        var second = new LoadedScan(
+            new ScanReport(r.SchemaVersion, r.Kind, new ToolRef("another-analyzer", "1.0.0"), r.Commit, r.Complete, r.Findings),
+            first.Inputs);
 
-        var a = Assert.ContainsSingle(Discovery.TaskBuilder.Build(first, TestData.Config()).Tasks);
-        var b = Assert.ContainsSingle(Discovery.TaskBuilder.Build(second, TestData.Config()).Tasks);
+        var a = Assert.ContainsSingle(TestData.Unwrap(TaskBuilder.Build(first, TestData.Config())).Tasks);
+        var b = Assert.ContainsSingle(TestData.Unwrap(TaskBuilder.Build(second, TestData.Config())).Tasks);
 
         Assert.AreNotEqual(a.TaskId, b.TaskId);
     }

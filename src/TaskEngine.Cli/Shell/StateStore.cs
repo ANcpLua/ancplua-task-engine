@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Text;
-using Ancplua.TaskEngine.Model;
+using Ancplua.TaskEngine.Core.Model;
+using Fprog;
 
 namespace Ancplua.TaskEngine.State;
 
@@ -65,30 +67,38 @@ public sealed class StateStore(string directory, string writerDirectory)
         var stateHome = variable("XDG_STATE_HOME") is { Length: > 0 } xdg
             ? xdg
             : Path.Combine(home, ".local", "state");
-        return new StateStore(scans, Path.Combine(stateHome, "ancplua-task-engine", repository.Host, repository.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        return new StateStore(scans, Path.Combine(stateHome, "ancplua-task-engine", repository.Host, repository.Id.ToString(CultureInfo.InvariantCulture)));
     }
 
     public void SaveScan(ScanResult scan)
     {
-        StateFiles.WriteAtomic(Path.Combine(ScansDirectory, $"{scan.Run.RunKey}.json"), EngineJson.Serialize(scan));
+        StateFiles.WriteAtomic(Path.Combine(ScansDirectory, $"{scan.Run.RunKey}.json"), EngineJson.SerializeScan(scan));
         StateFiles.WriteAtomic(LatestPath, EngineJson.Serialize(new LatestPointer(scan.Run.RunKey)));
     }
 
-    public ScanResult LoadLatestScan()
+    public Result<ScanResult, string> LoadLatestScan()
     {
         if (!File.Exists(LatestPath))
         {
-            throw new EngineException($"No scan in {Directory}. Run `task-engine scan --input FILE` first.");
+            return new Error<string>($"No scan in {Directory}. Run `task-engine scan --input FILE` first.");
         }
-        var pointer = EngineJson.Deserialize<LatestPointer>(File.ReadAllText(LatestPath), LatestPath);
-        var path = Path.Combine(ScansDirectory, $"{pointer.RunKey}.json");
-        if (!File.Exists(path)) throw new EngineException($"{LatestPath} points at {pointer.RunKey}, but {path} is missing.");
-        var scan = EngineJson.Deserialize<ScanResult>(File.ReadAllText(path), path);
-        if (scan.SchemaVersion != ScanResult.CurrentSchemaVersion)
+        return EngineJson.Deserialize<LatestPointer>(File.ReadAllText(LatestPath), LatestPath) switch
         {
-            throw new EngineException($"{path}: stored scan version {scan.SchemaVersion} is not supported; run the scan again.");
-        }
-        return scan;
+            Error<string> error => new Error<string>(error.Reason),
+            Ok<LatestPointer> pointer => LoadScanFile(Path.Combine(ScansDirectory, $"{pointer.Value.RunKey}.json"), pointer.Value.RunKey),
+        };
+    }
+
+    private Result<ScanResult, string> LoadScanFile(string path, string runKey)
+    {
+        if (!File.Exists(path)) return new Error<string>($"{LatestPath} points at {runKey}, but {path} is missing.");
+        return EngineJson.DeserializeScanResult(File.ReadAllText(path), path) switch
+        {
+            Error<string> error => new Error<string>(error.Reason),
+            Ok<ScanResult> ok when ok.Value.SchemaVersion != ScanResult.CurrentSchemaVersion =>
+                new Error<string>($"{path}: stored scan version {ok.Value.SchemaVersion} is not supported; run the scan again."),
+            Ok<ScanResult> ok => new Ok<ScanResult>(ok.Value),
+        };
     }
 
     private sealed record LatestPointer(string RunKey);

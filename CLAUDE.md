@@ -43,6 +43,8 @@ dotnet build ancplua-task-engine.slnx -warnaserror
 dotnet test --solution ancplua-task-engine.slnx
 dotnet tool restore
 dotnet tool run ref warnings ancplua-task-engine.slnx --gate -c Debug   # warnings of the build and of Rider
+dotnet build ancplua-task-engine.slnx -c Release -warnaserror
+dotnet tool run ref effects src/TaskEngine/bin/Release/net11.0/Ancplua.TaskEngine.dll src/TaskEngine.Cli/bin/Release/net11.0/task-engine.dll --type 'Ancplua.TaskEngine.Core.*' --pure
 
 # Extension (from the repository root)
 bun install --frozen-lockfile
@@ -78,6 +80,21 @@ package); with 6.2.1 on 2026-12-13 neither reports anything here. The set's spec
   disable`, `[SuppressMessage]` or `NoWarn` in the repository, and the gate's output has no line that the code cannot
   remove, so there is no file of accepted lines.
 - Raise `ANcpLua.NET.Sdk` in `global.json`, then run the gate: a newer set can report new findings.
+
+## Functional core
+
+- `src/TaskEngine` (`Ancplua.TaskEngine.dll`, `Ancplua.TaskEngine.Core.*`) is the pure functional core,
+  marked with `[assembly: Fprog.FunctionalCore]` (`ANcpLua.Fprog.Analyzers`, defining `FPROG_TYPES`). Keep it
+  pure, immutable and total: no I/O, clock, randomness, environment, current culture, mutable state,
+  `System.Text.Json`, `System.Text.RegularExpressions` or `async`. Return missing or failed external inputs as
+  `Fprog.Option<T>` or `Fprog.Result<T, TError>`.
+- `src/TaskEngine.Cli` (`task-engine.dll`) is the one imperative shell: filesystem, symlink resolution, JSON
+  serialization, `git`, `gh`, `claude`, lock, journal I/O, clock, GUIDs and console I/O live there. It reads
+  inputs up front, passes plain values into Core, and writes results back.
+- Keep `[assembly: Fprog.FunctionalCore]` in place and leave `#pragma warning disable`, `[SuppressMessage]`
+  and `<NoWarn>` for `FP` rules out of source and project files. CI proves purity on every push via both
+  `ANcpLua.Fprog.Analyzers` at compile time and `ref effects ... --type 'Ancplua.TaskEngine.Core.*' --pure`
+  on the Release DLLs.
 
 ## Engine rules
 

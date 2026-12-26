@@ -1,5 +1,7 @@
+using Ancplua.TaskEngine.Core.Import;
+using Ancplua.TaskEngine.Core.Model;
 using Ancplua.TaskEngine.Import;
-using Ancplua.TaskEngine.Model;
+using Fprog;
 
 namespace Ancplua.TaskEngine.Tests;
 
@@ -45,7 +47,7 @@ public sealed class ImportTests
     [TestMethod]
     public void Sarif_results_become_findings_with_anchor_and_fingerprint()
     {
-        var scan = ScanInputFiles.ReadSarif(Write("scan.sarif", Sarif), commitOverride: null);
+        var scan = TestData.Unwrap(ScanInputFiles.ReadSarif(Write("scan.sarif", Sarif), commitOverride: null));
 
         var finding = Assert.ContainsSingle(scan.Report.Findings);
         Assert.AreEqual("0123456789abcdef0123456789abcdef01234567", scan.Report.Commit);
@@ -53,8 +55,8 @@ public sealed class ImportTests
         Assert.IsTrue(scan.Report.Complete);
         Assert.AreEqual(Severity.Error, finding.Severity);
         Assert.AreEqual("src/Größe.cs", finding.Location.Path);
-        Assert.AreEqual("Fixture.Größe.At(int)", finding.Anchor);
-        Assert.AreEqual("a=1;b=2", finding.Fingerprint);
+        Assert.AreEqual(new Some<string>("Fixture.Größe.At(int)"), finding.Anchor);
+        Assert.AreEqual(new Some<string>("a=1;b=2"), finding.Fingerprint);
     }
 
     [TestMethod]
@@ -64,9 +66,9 @@ public sealed class ImportTests
         Assert.Contains(physical, Sarif);
         var noFile = Sarif.Replace(physical, "", StringComparison.Ordinal);
 
-        var error = Assert.Throws<EngineException>(() => ScanInputFiles.ReadSarif(Write("nofile.sarif", noFile), commitOverride: null));
+        var error = TestData.ExpectError(ScanInputFiles.ReadSarif(Write("nofile.sarif", noFile), commitOverride: null));
 
-        Assert.Contains("no physical location", error.Message);
+        Assert.Contains("no physical location", error);
     }
 
     [TestMethod]
@@ -74,7 +76,7 @@ public sealed class ImportTests
     {
         var failed = Sarif.Replace("\"executionSuccessful\": true", "\"executionSuccessful\": false", StringComparison.Ordinal);
 
-        var scan = ScanInputFiles.ReadSarif(Write("failed.sarif", failed), commitOverride: null);
+        var scan = TestData.Unwrap(ScanInputFiles.ReadSarif(Write("failed.sarif", failed), commitOverride: null));
 
         Assert.IsFalse(scan.Report.Complete);
     }
@@ -87,9 +89,9 @@ public sealed class ImportTests
               "commit": "0123456789abcdef0123456789abcdef01234567", "complete": true, "findings": [], "extra": 1 }
             """);
 
-        var error = Assert.Throws<EngineException>(() => ScanInputFiles.ReadScanReport(path));
+        var error = TestData.ExpectError(ScanInputFiles.ReadScanReport(path));
 
-        Assert.Contains("extra", error.Message);
+        Assert.Contains("extra", error);
     }
 
     [TestMethod]
@@ -101,9 +103,9 @@ public sealed class ImportTests
               "findings": [{ "ruleId": "R", "severity": "note", "message": "m", "location": { "path": "/etc/passwd", "startLine": 1 } }] }
             """);
 
-        var error = Assert.Throws<EngineException>(() => ScanInputFiles.ReadScanReport(path));
+        var error = TestData.ExpectError(ScanInputFiles.ReadScanReport(path));
 
-        Assert.Contains("relative to the repository root", error.Message);
+        Assert.Contains("relative to the repository root", error);
     }
 
     [TestMethod]
@@ -116,15 +118,15 @@ public sealed class ImportTests
         var insideUri = new Uri(source).AbsoluteUri;
         var insideSarif = Sarif.Replace("./src/Gr%C3%B6%C3%9Fe.cs", insideUri, StringComparison.Ordinal);
 
-        var scan = ScanInputFiles.ReadSarif(Write("roslyn.sarif", insideSarif), commitOverride: null, repositoryRoot: repo);
+        var scan = TestData.Unwrap(ScanInputFiles.ReadSarif(Write("roslyn.sarif", insideSarif), commitOverride: null, repositoryRoot: repo));
 
         var finding = Assert.ContainsSingle(scan.Report.Findings);
         Assert.AreEqual("src/Größe.cs", finding.Location.Path);
 
         var outsideUri = new Uri(Path.Combine(directory, "outside.cs")).AbsoluteUri;
         var outsideSarif = Sarif.Replace("./src/Gr%C3%B6%C3%9Fe.cs", outsideUri, StringComparison.Ordinal);
-        var error = Assert.Throws<EngineException>(() => ScanInputFiles.ReadSarif(Write("outside.sarif", outsideSarif), commitOverride: null, repositoryRoot: repo));
-        Assert.Contains("relative to the repository root", error.Message);
+        var error = TestData.ExpectError(ScanInputFiles.ReadSarif(Write("outside.sarif", outsideSarif), commitOverride: null, repositoryRoot: repo));
+        Assert.Contains("relative to the repository root", error);
     }
 
     [TestMethod]
@@ -166,7 +168,7 @@ public sealed class ImportTests
             }
             """;
 
-        var scan = ScanInputFiles.ReadSarif(Write("suppressed.sarif", sarif), commitOverride: TestData.Commit);
+        var scan = TestData.Unwrap(ScanInputFiles.ReadSarif(Write("suppressed.sarif", sarif), commitOverride: TestData.Commit));
 
         Assert.AreSequenceEqual(["active", "underReview", "rejected"], scan.Report.Findings.Select(f => f.Message).ToArray());
     }
@@ -181,15 +183,15 @@ public sealed class ImportTests
             }
             """;
 
-        var error = Assert.Throws<EngineException>(() => ScanInputFiles.ReadSarif(Write("v1.sarif", sarif10), commitOverride: TestData.Commit));
+        var error = TestData.ExpectError(ScanInputFiles.ReadSarif(Write("v1.sarif", sarif10), commitOverride: TestData.Commit));
 
-        Assert.Contains("2.1.0", error.Message);
+        Assert.Contains("2.1.0", error);
     }
 
     [TestMethod]
     public void The_fixture_report_imports_with_its_input_hash()
     {
-        var scan = ScanInputFiles.ReadScanReport(Path.Combine(TestData.Fixtures, "findings", "fixture.scan.json"));
+        var scan = TestData.Unwrap(ScanInputFiles.ReadScanReport(Path.Combine(TestData.Fixtures, "findings", "fixture.scan.json")));
 
         Assert.HasCount(5, scan.Report.Findings);
         var input = Assert.ContainsSingle(scan.Inputs);
@@ -213,7 +215,7 @@ public sealed class ImportTests
                   "findings": [{ "ruleId": "R1", "severity": "warning", "message": "m", "location": { "path": "{{bad}}", "startLine": 1 } }]
                 }
                 """;
-            Assert.Throws<EngineException>(() => ScanInputFiles.ReadScanReport(Write($"bad-{bad.GetHashCode()}.json", json)));
+            _ = TestData.ExpectError(ScanInputFiles.ReadScanReport(Write($"bad-{bad.GetHashCode()}.json", json)));
         }
     }
 
@@ -234,7 +236,7 @@ public sealed class ImportTests
               }]
             }
             """;
-        var loaded = ScanInputFiles.ReadSarif(Write("kind-and-config.sarif", sarif), commitOverride: TestData.Commit);
+        var loaded = TestData.Unwrap(ScanInputFiles.ReadSarif(Write("kind-and-config.sarif", sarif), commitOverride: TestData.Commit));
         Assert.IsFalse(loaded.Report.Complete);
         Assert.AreEqual("real", Assert.ContainsSingle(loaded.Report.Findings).Message);
 
@@ -247,7 +249,7 @@ public sealed class ImportTests
               ]
             }
             """;
-        Assert.Throws<EngineException>(() => ScanInputFiles.ReadSarif(Write("mixed.sarif", mixed), commitOverride: null));
+        _ = TestData.ExpectError(ScanInputFiles.ReadSarif(Write("mixed.sarif", mixed), commitOverride: null));
     }
 
     [TestMethod]
@@ -263,7 +265,7 @@ public sealed class ImportTests
               "findings": [{ "ruleId": "R1", "severity": 0, "message": "m", "location": { "path": "src/A.cs", "startLine": 1 } }]
             }
             """;
-        Assert.Throws<EngineException>(() => ScanInputFiles.ReadScanReport(Write("num-sev.json", numericSeverity)));
+        _ = TestData.ExpectError(ScanInputFiles.ReadScanReport(Write("num-sev.json", numericSeverity)));
 
         var emptyTool = $$"""
             {
@@ -275,6 +277,6 @@ public sealed class ImportTests
               "findings": []
             }
             """;
-        Assert.Throws<EngineException>(() => ScanInputFiles.ReadScanReport(Write("empty-tool.json", emptyTool)));
+        _ = TestData.ExpectError(ScanInputFiles.ReadScanReport(Write("empty-tool.json", emptyTool)));
     }
 }

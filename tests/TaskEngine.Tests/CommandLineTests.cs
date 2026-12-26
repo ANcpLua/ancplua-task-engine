@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Ancplua.TaskEngine.Cli;
+using Ancplua.TaskEngine.Core.Model;
 using Ancplua.TaskEngine.GitHub;
-using Ancplua.TaskEngine.Model;
 
 namespace Ancplua.TaskEngine.Tests;
 

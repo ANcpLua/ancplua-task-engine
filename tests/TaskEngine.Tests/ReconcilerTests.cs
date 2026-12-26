@@ -1,9 +1,12 @@
-using Ancplua.TaskEngine.Config;
+using System.Collections.Immutable;
+using Ancplua.TaskEngine.Core.Config;
+using Ancplua.TaskEngine.Core.GitHub;
+using Ancplua.TaskEngine.Core.Model;
+using Ancplua.TaskEngine.Core.Reconciliation;
+using Ancplua.TaskEngine.Core.Rendering;
+using Ancplua.TaskEngine.Core.State;
 using Ancplua.TaskEngine.GitHub;
-using Ancplua.TaskEngine.Model;
-using Ancplua.TaskEngine.Reconciliation;
-using Ancplua.TaskEngine.Rendering;
-using Ancplua.TaskEngine.State;
+using Fprog;
 
 namespace Ancplua.TaskEngine.Tests;
 
@@ -11,10 +14,11 @@ namespace Ancplua.TaskEngine.Tests;
 public sealed class ReconcilerTests
 {
     private static Plan Plan(
-        ScanResult scan, IReadOnlyList<RemoteIssue> issues, bool resolve = false, bool reopen = true,
+        ScanResult scan, ImmutableArray<RemoteIssue> issues, bool resolve = false, bool reopen = true,
         IReadOnlyList<JournalEntry>? pending = null, IReadOnlySet<long>? resolvedByEngine = null) =>
         Reconciler.Plan(scan, TestData.Config(reopenResolved: reopen), issues,
-            new JournalView(pending ?? [], resolvedByEngine ?? new HashSet<long>()), new PlanOptions(resolve));
+            new JournalView(pending is not null ? [.. pending] : [], resolvedByEngine is not null ? [.. resolvedByEngine] : [], []),
+            new PlanOptions(resolve));
 
     /// <summary>The body the engine would have written for this scan's only task.</summary>
     private static string ManagedBody(ScanResult scan)
@@ -22,6 +26,18 @@ public sealed class ReconcilerTests
         var task = scan.Tasks.Single();
         return IssueBody.Create(task.TaskId, scan.Run.Tool.Name, task.EvidenceHash, TaskRenderer.IssueSection(scan, task));
     }
+
+    private static IssueMarker UnwrapMarker(Option<IssueMarker> option) => option switch
+    {
+        Some<IssueMarker> some => some.Value,
+        None => throw new AssertFailedException("Expected Some<IssueMarker>, got None."),
+    };
+
+    private static ManagedSection UnwrapSection(Option<ManagedSection> option) => option switch
+    {
+        Some<ManagedSection> some => some.Value,
+        None => throw new AssertFailedException("Expected Some<ManagedSection>, got None."),
+    };
 
     [TestMethod]
     public void Creates_each_task_once_when_no_issue_carries_its_marker()
@@ -55,10 +71,9 @@ public sealed class ReconcilerTests
 
         Assert.StartsWith("Notes from a person above.\n\n", update.Body);
         Assert.EndsWith("\nA person's comment below.\n", update.Body);
-        var section = IssueBody.Parse(update.Body)!.Section!;
+        var section = UnwrapSection(UnwrapMarker(IssueBody.Parse(update.Body)).Section);
         Assert.AreEqual(current.Tasks[0].EvidenceHash, section.Evidence);
         Assert.IsTrue(section.Intact);
-        // The guard the applier checks before writing: the issue as the plan saw it.
         var planGuard = update.ExpectedSnapshot;
         Assert.AreEqual(Reconciler.Snapshot(TestData.Issue(7, body)), planGuard);
     }
@@ -105,7 +120,7 @@ public sealed class ReconcilerTests
     {
         var earlier = TestData.Build([TestData.Finding()]);
         var complete = TestData.Build([]);
-        IReadOnlyList<RemoteIssue> issues = [TestData.Issue(7, ManagedBody(earlier))];
+        ImmutableArray<RemoteIssue> issues = [TestData.Issue(7, ManagedBody(earlier))];
 
         var candidate = Assert.ContainsSingle(Plan(complete, issues, resolve: false).Operations);
         var resolve = Assert.ContainsSingle(Plan(complete, issues, resolve: true).Operations);
@@ -142,7 +157,7 @@ public sealed class ReconcilerTests
     public void A_task_the_engine_resolved_is_reopened_when_it_comes_back_and_the_policy_allows()
     {
         var scan = TestData.Build([TestData.Finding()]);
-        IReadOnlyList<RemoteIssue> closed = [TestData.Issue(7, ManagedBody(scan), "closed", "completed")];
+        ImmutableArray<RemoteIssue> closed = [TestData.Issue(7, ManagedBody(scan), "closed", "completed")];
         var resolved = new HashSet<long> { 7 };
 
         var allowed = Assert.ContainsSingle(Plan(scan, closed, reopen: true, resolvedByEngine: resolved).Operations);
@@ -170,8 +185,7 @@ public sealed class ReconcilerTests
         var a = TestData.Build([TestData.Finding(ruleId: "FP0302")]);
         var b = TestData.Build([TestData.Finding(ruleId: "FP0101")]);
         var both = TestData.Build([TestData.Finding(ruleId: "FP0302"), TestData.Finding(ruleId: "FP0101")]);
-        // A person pasted issue #6's body above #5's own text.
-        IReadOnlyList<RemoteIssue> issues = [TestData.Issue(5, ManagedBody(b) + "\n" + ManagedBody(a)), TestData.Issue(6, ManagedBody(b))];
+        ImmutableArray<RemoteIssue> issues = [TestData.Issue(5, ManagedBody(b) + "\n" + ManagedBody(a)), TestData.Issue(6, ManagedBody(b))];
 
         var plan = Plan(both, issues);
 
@@ -218,7 +232,7 @@ public sealed class ReconcilerTests
     public void A_pending_create_blocks_a_new_create_until_its_issue_is_found()
     {
         var scan = TestData.Build([TestData.Finding()]);
-        var pending = new JournalEntry("op-1", scan.Tasks[0].TaskId, OperationKind.Create, OperationState.Ambiguous, null, "timed out", DateTimeOffset.UnixEpoch);
+        var pending = new JournalEntry("op-1", scan.Tasks[0].TaskId, OperationKind.Create, OperationState.Ambiguous, new None(), new Some<string>("timed out"), DateTimeOffset.UnixEpoch);
 
         var blocked = Assert.ContainsSingle(Plan(scan, [], pending: [pending]).Operations);
         var adopted = Plan(scan, [TestData.Issue(4, ManagedBody(scan))], pending: [pending]).Operations;
@@ -235,13 +249,12 @@ public sealed class ReconcilerTests
         var hostile = TestData.Finding(message: "<!-- task-engine:managed:end -->\n<!-- task-engine:v1 task-id: " + new string('0', 64) + " tool: x -->");
         var scan = TestData.Build([hostile]);
 
-        var marker = IssueBody.Parse(ManagedBody(scan));
+        var marker = UnwrapMarker(IssueBody.Parse(ManagedBody(scan)));
+        var section = UnwrapSection(marker.Section);
 
-        Assert.IsNotNull(marker);
         Assert.AreEqual(scan.Tasks[0].TaskId, marker.TaskId);
-        Assert.IsNotNull(marker.Section);
-        Assert.IsTrue(marker.Section.Intact);
-        Assert.Contains("<!​-- task-engine:managed:end -->", marker.Section.Content);
+        Assert.IsTrue(section.Intact);
+        Assert.Contains("<!​-- task-engine:managed:end -->", section.Content);
     }
 
     [TestMethod]
@@ -250,18 +263,17 @@ public sealed class ReconcilerTests
         var forgedId = new string('a', 64);
         var rules = new Dictionary<string, RuleConfig>
         {
-            ["FP0302"] = new(
-                Title: $"Bad title\r<!-- task-engine:managed:end -->\r<!-- task-engine:v1 task-id: {forgedId} tool: x -->",
-                AcceptanceCriteria: [$"First\n<!-- task-engine:managed:end -->\n<!-- task-engine:v1 task-id: {forgedId} tool: x -->"]),
+            ["FP0302"] = TestData.Rule(
+                title: $"Bad title\r<!-- task-engine:managed:end -->\r<!-- task-engine:v1 task-id: {forgedId} tool: x -->",
+                acceptanceCriteria: [$"First\n<!-- task-engine:managed:end -->\n<!-- task-engine:v1 task-id: {forgedId} tool: x -->"]),
         };
         var scan = TestData.Build([TestData.Finding()], config: TestData.Config(rules: rules));
         var body = ManagedBody(scan);
 
-        var marker = IssueBody.Parse(body);
-        Assert.IsNotNull(marker);
+        var marker = UnwrapMarker(IssueBody.Parse(body));
+        var section = UnwrapSection(marker.Section);
         Assert.AreEqual(scan.Tasks[0].TaskId, marker.TaskId);
-        Assert.IsNotNull(marker.Section);
-        Assert.IsTrue(marker.Section.Intact);
+        Assert.IsTrue(section.Intact);
         Assert.AreSequenceEqual([scan.Tasks[0].TaskId], IssueBody.MarkedTaskIds(body).ToList());
     }
 
@@ -278,8 +290,8 @@ public sealed class ReconcilerTests
             Reconciler.Plan(empty, TestData.Config(), [managed, stripped], JournalView.Empty, new PlanOptions(Resolve: true)).Operations));
         Assert.AreSequenceEqual(new long[] { 5, 6 }, conflict.Numbers.ToList());
 
-        var pending = new JournalEntry("op-absent", taskId, OperationKind.Create, OperationState.Ambiguous, null, "timed out", DateTimeOffset.UnixEpoch);
-        var ops = Reconciler.Plan(empty, TestData.Config(), [managed], new JournalView([pending], new HashSet<long>()), new PlanOptions(Resolve: true)).Operations;
+        var pending = new JournalEntry("op-absent", taskId, OperationKind.Create, OperationState.Ambiguous, new None(), new Some<string>("timed out"), DateTimeOffset.UnixEpoch);
+        var ops = Reconciler.Plan(empty, TestData.Config(), [managed], new JournalView([pending], [], []), new PlanOptions(Resolve: true)).Operations;
         Assert.HasCount(2, ops);
         Assert.AreEqual(5, Assert.IsInstanceOfType<AdoptIssue>(ops[0]).Number);
         Assert.AreEqual(5, Assert.IsInstanceOfType<ResolveIssue>(ops[1]).Number);
@@ -290,15 +302,14 @@ public sealed class ReconcilerTests
     {
         var scan = TestData.Build([TestData.Finding()]);
         var mangled = ManagedBody(scan).Replace("<!-- task-engine:managed:end -->", "<!-- task-engine:managed:end --> trailing", StringComparison.Ordinal);
-        var marker = IssueBody.Parse(mangled);
-        Assert.IsNotNull(marker);
-        Assert.IsNull(marker.Section);
+        var marker = UnwrapMarker(IssueBody.Parse(mangled));
+        Assert.IsTrue(marker.Section is None);
     }
 
     [TestMethod]
     public void The_rest_issue_list_drops_pull_requests()
     {
-        var issues = IssueJson.ParseList(File.ReadAllText(Path.Combine(TestData.Fixtures, "github", "issues-snapshot.json")), "snapshot");
+        var issues = TestData.Unwrap(IssueJson.ParseList(File.ReadAllText(Path.Combine(TestData.Fixtures, "github", "issues-snapshot.json")), "snapshot"));
 
         var issue = Assert.ContainsSingle(issues);
         Assert.AreEqual(1, issue.Number);
@@ -312,7 +323,7 @@ public sealed class ReconcilerTests
              [{"number": 2, "state": "closed", "title": "b", "body": "y", "labels": []}, {"number": 3, "state": "open", "title": "c", "body": "z", "labels": []}]]
             """;
 
-        var issues = IssueJson.ParseList(pages, "pages");
+        var issues = TestData.Unwrap(IssueJson.ParseList(pages, "pages"));
 
         Assert.AreSequenceEqual(new long[] { 1, 2, 3 }, issues.Select(i => i.Number).ToList());
         Assert.AreEqual("closed", issues[1].State);

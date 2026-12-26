@@ -1,22 +1,22 @@
-using System.Text.Json.Serialization;
+using System.Collections.Immutable;
+using System.Globalization;
+using Ancplua.TaskEngine.Core.Canonical;
+using Fprog;
 
-namespace Ancplua.TaskEngine.Model;
+namespace Ancplua.TaskEngine.Core.Model;
 
-[JsonConverter(typeof(StrictStringEnumConverter<Severity>))]
 public enum Severity
 {
-    [JsonStringEnumMemberName("error")] Error,
-    [JsonStringEnumMemberName("warning")] Warning,
-    [JsonStringEnumMemberName("note")] Note,
+    Error,
+    Warning,
+    Note,
 }
 
 /// <summary>A GitHub repository. Tasks are keyed by <see cref="StableId"/>, so a rename keeps them.</summary>
 public sealed record RepositoryRef(string Host, string Owner, string Name, long Id)
 {
-    [JsonIgnore]
-    public string StableId => $"{Host}/{Id}";
+    public string StableId => $"{Host}/{Id.ToString(CultureInfo.InvariantCulture)}";
 
-    [JsonIgnore]
     public string FullName => $"{Owner}/{Name}";
 }
 
@@ -25,7 +25,12 @@ public sealed record ToolRef(string Name, string Version)
     public override string ToString() => $"{Name}@{Version}";
 }
 
-public sealed record SourceLocation(string Path, int StartLine, int? StartColumn = null, int? EndLine = null, int? EndColumn = null);
+public sealed record SourceLocation(
+    string Path,
+    int StartLine,
+    Option<int> StartColumn,
+    Option<int> EndLine,
+    Option<int> EndColumn);
 
 /// <summary>A finding as a scan report states it (schemas/finding.schema.json). Text is untrusted.</summary>
 public sealed record Finding(
@@ -33,15 +38,28 @@ public sealed record Finding(
     Severity Severity,
     string Message,
     SourceLocation Location,
-    string? DefectKind = null,
-    string? Anchor = null,
-    string? Fingerprint = null,
-    string? ScopeKey = null);
+    Option<string> DefectKind,
+    Option<string> Anchor,
+    Option<string> Fingerprint,
+    Option<string> ScopeKey);
 
 /// <summary>The engine's input format (schemas/scan-report.schema.json).</summary>
-public sealed record ScanReport(int SchemaVersion, string Kind, ToolRef Tool, string Commit, bool Complete, IReadOnlyList<Finding> Findings)
+public sealed class ScanReport(
+    int schemaVersion,
+    string kind,
+    ToolRef tool,
+    string commit,
+    bool complete,
+    ImmutableArray<Finding> findings)
 {
     public const string KindName = "ancplua.scan-report";
+
+    public int SchemaVersion { get; } = schemaVersion;
+    public string Kind { get; } = kind;
+    public ToolRef Tool { get; } = tool;
+    public string Commit { get; } = commit;
+    public bool Complete { get; } = complete;
+    public ImmutableArray<Finding> Findings { get; } = findings;
 }
 
 public sealed record InputFile(string Name, string Sha256);
@@ -54,48 +72,86 @@ public sealed record NormalizedFinding(
     Severity Severity,
     string Message,
     SourceLocation Location,
-    string? Anchor,
-    string? Fingerprint);
+    Option<string> Anchor,
+    Option<string> Fingerprint);
 
-public sealed record RunInfo(string RunKey, bool Complete, ToolRef Tool, IReadOnlyList<InputFile> Inputs);
-
-public sealed record TaskRecord(
-    string TaskId,
-    string ReadableKey,
-    string RuleId,
-    string DefectKind,
-    string ScopeKey,
-    string Title,
-    string EvidenceHash,
-    IReadOnlyList<NormalizedFinding> Findings,
-    IReadOnlyList<string> AcceptanceCriteria)
+public sealed class RunInfo(string runKey, bool complete, ToolRef tool, ImmutableArray<InputFile> inputs)
 {
-    [JsonIgnore]
-    public string ShortId => TaskId[..12];
+    public string RunKey { get; } = runKey;
+    public bool Complete { get; } = complete;
+    public ToolRef Tool { get; } = tool;
+    public ImmutableArray<InputFile> Inputs { get; } = inputs;
+}
+
+public sealed class TaskRecord(
+    string taskId,
+    string readableKey,
+    string ruleId,
+    string defectKind,
+    string scopeKey,
+    string title,
+    string evidenceHash,
+    ImmutableArray<NormalizedFinding> findings,
+    ImmutableArray<string> acceptanceCriteria)
+{
+    public string TaskId { get; } = taskId;
+    public string ReadableKey { get; } = readableKey;
+    public string RuleId { get; } = ruleId;
+    public string DefectKind { get; } = defectKind;
+    public string ScopeKey { get; } = scopeKey;
+    public string Title { get; } = title;
+    public string EvidenceHash { get; } = evidenceHash;
+    public ImmutableArray<NormalizedFinding> Findings { get; } = findings;
+    public ImmutableArray<string> AcceptanceCriteria { get; } = acceptanceCriteria;
+    public string ShortId => Identity.Short(TaskId);
 }
 
 /// <summary>One stored scan: what <c>scan</c> writes and every other command reads.</summary>
-public sealed record ScanResult(int SchemaVersion, RepositoryRef Repository, string Commit, RunInfo Run, IReadOnlyList<TaskRecord> Tasks)
+public sealed class ScanResult(
+    int schemaVersion,
+    RepositoryRef repository,
+    string commit,
+    RunInfo run,
+    ImmutableArray<TaskRecord> tasks)
 {
     public const int CurrentSchemaVersion = 1;
+
+    public int SchemaVersion { get; } = schemaVersion;
+    public RepositoryRef Repository { get; } = repository;
+    public string Commit { get; } = commit;
+    public RunInfo Run { get; } = run;
+    public ImmutableArray<TaskRecord> Tasks { get; } = tasks;
 }
 
 public sealed record GeneratorInfo(string Name, string Version);
 
 public sealed record EnvelopeRepository(string Host, string Owner, string Name, long Id, string StableId);
 
-public sealed record EnvelopeTask(
-    string TaskId,
-    string ShortId,
-    string ReadableKey,
-    string RuleId,
-    string DefectKind,
-    string ScopeKey,
-    string Title,
-    string EvidenceHash,
-    IReadOnlyList<NormalizedFinding> Findings,
-    IReadOnlyList<string> AcceptanceCriteria,
-    string PromptMarkdown);
+public sealed class EnvelopeTask(
+    string taskId,
+    string shortId,
+    string readableKey,
+    string ruleId,
+    string defectKind,
+    string scopeKey,
+    string title,
+    string evidenceHash,
+    ImmutableArray<NormalizedFinding> findings,
+    ImmutableArray<string> acceptanceCriteria,
+    string promptMarkdown)
+{
+    public string TaskId { get; } = taskId;
+    public string ShortId { get; } = shortId;
+    public string ReadableKey { get; } = readableKey;
+    public string RuleId { get; } = ruleId;
+    public string DefectKind { get; } = defectKind;
+    public string ScopeKey { get; } = scopeKey;
+    public string Title { get; } = title;
+    public string EvidenceHash { get; } = evidenceHash;
+    public ImmutableArray<NormalizedFinding> Findings { get; } = findings;
+    public ImmutableArray<string> AcceptanceCriteria { get; } = acceptanceCriteria;
+    public string PromptMarkdown { get; } = promptMarkdown;
+}
 
 /// <summary>schemas/task-envelope.schema.json.</summary>
 public sealed record TaskEnvelope(
@@ -111,7 +167,16 @@ public sealed record TaskEnvelope(
 }
 
 /// <summary>schemas/task-export.schema.json.</summary>
-public sealed record TaskExport(int SchemaVersion, string Kind, GeneratorInfo Generator, IReadOnlyList<TaskEnvelope> Envelopes)
+public sealed class TaskExport(
+    int schemaVersion,
+    string kind,
+    GeneratorInfo generator,
+    ImmutableArray<TaskEnvelope> envelopes)
 {
     public const string KindName = "ancplua.task-export";
+
+    public int SchemaVersion { get; } = schemaVersion;
+    public string Kind { get; } = kind;
+    public GeneratorInfo Generator { get; } = generator;
+    public ImmutableArray<TaskEnvelope> Envelopes { get; } = envelopes;
 }

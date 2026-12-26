@@ -1,6 +1,10 @@
-using Ancplua.TaskEngine.Model;
+using Ancplua.TaskEngine.Core.GitHub;
+using Ancplua.TaskEngine.Core.Model;
+using Ancplua.TaskEngine.Core.Reconciliation;
+using Ancplua.TaskEngine.Core.State;
 using Ancplua.TaskEngine.Reconciliation;
 using Ancplua.TaskEngine.State;
+using Fprog;
 
 namespace Ancplua.TaskEngine.Tests;
 
@@ -103,7 +107,10 @@ public sealed class SyncApplierTests
         await SyncAsync(TestData.Build([TestData.Finding(line: 42)]));
         var moved = TestData.Build([TestData.Finding(line: 57)]);
         var plan = Reconciler.Plan(moved, TestData.Config(), await github.ListAsync(TestContext.CancellationToken), journal.View(), new PlanOptions());
-        github.Edit(1, issue => issue with { Body = "A person wrote this first.\n" + issue.Body });
+        github.Edit(1, issue => new RemoteIssue(
+            issue.Number, issue.State, issue.StateReason, issue.Title,
+            new Some<string>("A person wrote this first.\n" + (issue.Body switch { Some<string> b => b.Value, None => "" })),
+            issue.Labels));
 
         var result = Assert.ContainsSingle(await new SyncApplier(github, journal).ApplyAsync(plan, TestContext.CancellationToken));
 
@@ -122,7 +129,7 @@ public sealed class SyncApplierTests
         Assert.AreEqual(ApplyOutcome.Done, Assert.ContainsSingle(results).Outcome);
         var issue = Assert.ContainsSingle(github.Issues);
         Assert.AreEqual("closed", issue.State);
-        Assert.AreEqual("completed", issue.StateReason);
+        Assert.AreEqual(new Some<string>("completed"), issue.StateReason);
     }
 
     [TestMethod]
@@ -130,13 +137,13 @@ public sealed class SyncApplierTests
     {
         await SyncAsync(TestData.Build([TestData.Finding()]));
         var plan = Reconciler.Plan(TestData.Build([]), TestData.Config(), await github.ListAsync(TestContext.CancellationToken), journal.View(), new PlanOptions(Resolve: true));
-        github.Edit(1, issue => issue with { State = "closed", StateReason = "not_planned" });
+        github.Edit(1, issue => new RemoteIssue(issue.Number, "closed", new Some<string>("not_planned"), issue.Title, issue.Body, issue.Labels));
 
         var result = Assert.ContainsSingle(await new SyncApplier(github, journal).ApplyAsync(plan, TestContext.CancellationToken));
 
         Assert.IsInstanceOfType<ResolveIssue>(result.Operation);
         Assert.AreEqual(ApplyOutcome.Conflict, result.Outcome);
-        Assert.AreEqual("not_planned", Assert.ContainsSingle(github.Issues).StateReason);
+        Assert.AreEqual(new Some<string>("not_planned"), Assert.ContainsSingle(github.Issues).StateReason);
     }
 
     [TestMethod]
@@ -201,7 +208,7 @@ public sealed class SyncApplierTests
         var taskId = TestData.Build([TestData.Finding()]).Tasks[0].TaskId;
         journal.Append("op-amb-2", taskId, OperationKind.Reopen, OperationState.Prepared, 1);
         journal.Append("op-amb-2", taskId, OperationKind.Reopen, OperationState.Ambiguous, 1, "timeout");
-        github.Edit(1, issue => issue with { State = "open", StateReason = null });
+        github.Edit(1, issue => new RemoteIssue(issue.Number, "open", new None(), issue.Title, issue.Body, issue.Labels));
 
         var (adoptPlan, adoptResults) = await SyncAsync(TestData.Build([TestData.Finding()]));
         var adopted = Assert.IsInstanceOfType<AdoptIssue>(adoptPlan.Operations[0]);
@@ -212,7 +219,7 @@ public sealed class SyncApplierTests
         Assert.IsEmpty(journal.View().PendingReopens);
 
         // Now a person manually closes #1: engine must NOT reopen it.
-        github.Edit(1, issue => issue with { State = "closed", StateReason = "completed" });
+        github.Edit(1, issue => new RemoteIssue(issue.Number, "closed", new Some<string>("completed"), issue.Title, issue.Body, issue.Labels));
         var (afterManualClose, _) = await SyncAsync(TestData.Build([TestData.Finding()]));
         Assert.IsInstanceOfType<ReportOnly>(Assert.ContainsSingle(afterManualClose.Operations));
         Assert.AreEqual("closed", Assert.ContainsSingle(github.Issues).State);
