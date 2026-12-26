@@ -20,11 +20,26 @@ public sealed record PlanOptions(bool Resolve = false);
 public static class Reconciler
 {
     public const string DismissedLabel = "task-engine:dismissed";
-    private enum Link { Managed, SeveralMarkers, MarkerRemoved }
+
+    /// <summary>How an issue relates to a task it names.</summary>
+    private enum Link
+    {
+        /// <summary>Exactly one marker line, for this task.</summary>
+        Managed,
+        /// <summary>Marker lines for several tasks in one body, e.g. a person pasted another issue's text.</summary>
+        SeveralMarkers,
+        /// <summary>No marker line, but the task's "Task id" row: a person removed or broke the marker.</summary>
+        MarkerRemoved,
+    }
+
     private sealed record Linked(RemoteIssue Issue, Link Link, Option<IssueMarker> Marker);
 
     public static Plan Plan(
-        ScanResult scan, EngineConfig config, ImmutableArray<RemoteIssue> issues, JournalView journal, PlanOptions options)
+        ScanResult scan,
+        EngineConfig config,
+        ImmutableArray<RemoteIssue> issues,
+        JournalView journal,
+        PlanOptions options)
     {
         var tool = IssueBody.ToolLabel(scan.Run.Tool.Name);
         var index = Index(issues);
@@ -40,7 +55,8 @@ public static class Reconciler
         }
 
         var desired = scan.Tasks.Select(t => t.TaskId).ToImmutableHashSet(StringComparer.Ordinal);
-        foreach (var (taskId, linked) in index.Where(p => !desired.Contains(p.Key) && !p.Value.IsEmpty)
+        foreach (var (taskId, linked) in index
+            .Where(p => !desired.Contains(p.Key) && !p.Value.IsEmpty)
             .OrderBy(p => p.Value is [var first, ..] ? first.Issue.Number : 0)
             .ThenBy(p => p.Key, StringComparer.Ordinal))
         {
@@ -66,9 +82,15 @@ public static class Reconciler
     {
         var num = current.Number.ToString(CultureInfo.InvariantCulture);
         if (IsDismissed(current))
-            return new Some<ApplyResult>(new ApplyResult(operation, ApplyOutcome.Conflict, $"#{num} was dismissed since the plan; nothing written.", new Some<long>(current.Number)));
+        {
+            return new Some<ApplyResult>(new ApplyResult(
+                operation, ApplyOutcome.Conflict, $"#{num} was dismissed since the plan; nothing written.", new Some<long>(current.Number)));
+        }
         if (Snapshot(current) != expectedSnapshot)
-            return new Some<ApplyResult>(new ApplyResult(operation, ApplyOutcome.Conflict, $"#{num} changed since the plan; nothing written. Sync again.", new Some<long>(current.Number)));
+        {
+            return new Some<ApplyResult>(new ApplyResult(
+                operation, ApplyOutcome.Conflict, $"#{num} changed since the plan; nothing written. Sync again.", new Some<long>(current.Number)));
+        }
         return new None();
     }
 
@@ -93,7 +115,8 @@ public static class Reconciler
 
     private static ImmutableSortedDictionary<string, ImmutableArray<JournalEntry>> GroupPendingCreates(ImmutableArray<JournalEntry> entries) =>
         ImmutableSortedDictionary.Create<string, ImmutableArray<JournalEntry>>(StringComparer.Ordinal).SetItems(
-            entries.GroupBy(e => e.TaskId, StringComparer.Ordinal).Select(g => new KeyValuePair<string, ImmutableArray<JournalEntry>>(g.Key, [.. g])));
+            entries.GroupBy(e => e.TaskId, StringComparer.Ordinal)
+                .Select(g => new KeyValuePair<string, ImmutableArray<JournalEntry>>(g.Key, [.. g])));
 
     private static ImmutableSortedDictionary<long, ImmutableArray<JournalEntry>> GroupPendingReopens(ImmutableArray<JournalEntry> entries) =>
         ImmutableSortedDictionary<long, ImmutableArray<JournalEntry>>.Empty.SetItems(
@@ -112,27 +135,47 @@ public static class Reconciler
         {
             var marked = IssueBody.MarkedTaskIds(issue.Body);
             if (marked is [var singleId])
+            {
                 pairs.Add((singleId, new Linked(issue, Link.Managed, IssueBody.Parse(issue.Body))));
+            }
             else if (marked.Length > 1)
-                foreach (var id in marked) pairs.Add((id, new Linked(issue, Link.SeveralMarkers, new None())));
+            {
+                foreach (var id in marked)
+                {
+                    pairs.Add((id, new Linked(issue, Link.SeveralMarkers, new None())));
+                }
+            }
             else
-                foreach (var id in IssueBody.MentionedTaskIds(issue.Body)) pairs.Add((id, new Linked(issue, Link.MarkerRemoved, new None())));
+            {
+                foreach (var id in IssueBody.MentionedTaskIds(issue.Body))
+                {
+                    pairs.Add((id, new Linked(issue, Link.MarkerRemoved, new None())));
+                }
+            }
         }
         return ImmutableSortedDictionary.Create<string, ImmutableArray<Linked>>(StringComparer.Ordinal).SetItems(
-            pairs.ToImmutable().GroupBy(p => p.TaskId, StringComparer.Ordinal)
+            pairs.ToImmutable()
+                .GroupBy(p => p.TaskId, StringComparer.Ordinal)
                 .Select(g => new KeyValuePair<string, ImmutableArray<Linked>>(g.Key, g.Select(p => p.Link).ToImmutableArray())));
     }
 
     private static ImmutableArray<PlanOperation> PlanDesired(
-        ScanResult scan, EngineConfig config, JournalView journal, string tool, TaskRecord task,
-        ImmutableArray<Linked> linked, ImmutableArray<JournalEntry> waiting,
+        ScanResult scan,
+        EngineConfig config,
+        JournalView journal,
+        string tool,
+        TaskRecord task,
+        ImmutableArray<Linked> linked,
+        ImmutableArray<JournalEntry> waiting,
         ImmutableSortedDictionary<long, ImmutableArray<JournalEntry>> pendingReopens)
     {
         var ops = ImmutableArray.CreateBuilder<PlanOperation>();
         var key = task.ReadableKey;
         if (linked.FirstOrDefault(l => l.Link != Link.Managed) is { } firstUnclear)
         {
-            var why = firstUnclear.Link == Link.SeveralMarkers ? "holds the markers of several tasks" : "names this task but its marker line is gone";
+            var why = firstUnclear.Link == Link.SeveralMarkers
+                ? "holds the markers of several tasks"
+                : "names this task but its marker line is gone";
             ops.Add(new Conflict(task.TaskId, key,
                 $"#{firstUnclear.Issue.Number.ToString(CultureInfo.InvariantCulture)} {why}; nothing is created or written until a person fixes it.",
                 linked.Select(l => l.Issue.Number).Distinct().Order().ToImmutableArray()));
@@ -150,12 +193,19 @@ public static class Reconciler
             if (linked is not [var singleLinked, ..])
             {
                 foreach (var entry in waiting)
-                    ops.Add(new Blocked(task.TaskId, key, $"Create {entry.OpId} has an unknown outcome and its issue was not found. Retry or abandon it with `task-engine journal resolve`.", entry.OpId));
+                {
+                    ops.Add(new Blocked(task.TaskId, key,
+                        $"Create {entry.OpId} has an unknown outcome and its issue was not found. Retry or abandon it with `task-engine journal resolve`.",
+                        entry.OpId));
+                }
                 return ops.ToImmutable();
             }
             var linkedNum = singleLinked.Issue.Number.ToString(CultureInfo.InvariantCulture);
             foreach (var entry in waiting)
-                ops.Add(new AdoptIssue(task.TaskId, key, $"Pending create {entry.OpId} reached GitHub as #{linkedNum}.", entry.OpId, singleLinked.Issue.Number));
+            {
+                ops.Add(new AdoptIssue(task.TaskId, key, $"Pending create {entry.OpId} reached GitHub as #{linkedNum}.",
+                    entry.OpId, singleLinked.Issue.Number));
+            }
         }
 
         var section = TaskRenderer.IssueSection(scan, task);
@@ -169,16 +219,24 @@ public static class Reconciler
         var issue = primary.Issue;
         var issueNum = issue.Number.ToString(CultureInfo.InvariantCulture);
         if (issue.IsOpen && pendingReopens.TryGetValue(issue.Number, out var openReopens))
+        {
             foreach (var entry in openReopens)
-                ops.Add(new AdoptIssue(task.TaskId, key, $"Pending reopen {entry.OpId} reached GitHub on #{issueNum}.", entry.OpId, issue.Number, OperationKind.Reopen));
-
+            {
+                ops.Add(new AdoptIssue(task.TaskId, key, $"Pending reopen {entry.OpId} reached GitHub on #{issueNum}.",
+                    entry.OpId, issue.Number, OperationKind.Reopen));
+            }
+        }
         if (IsDismissed(issue))
         {
             ops.Add(new ReportOnly(task.TaskId, key, $"#{issueNum} was dismissed by a person; the engine does not reopen or recreate it.", new Some<long>(issue.Number)));
             return ops.ToImmutable();
         }
 
-        var maybeSection = primary.Marker switch { Some<IssueMarker> m => m.Value.Section, None => new None() };
+        var maybeSection = primary.Marker switch
+        {
+            Some<IssueMarker> m => m.Value.Section,
+            None => new None(),
+        };
         ops.Add(maybeSection switch
         {
             Some<ManagedSection> s when s.Value.Intact => PlanExistingIssue(config, journal, task, issue, issueNum, s.Value, section),
@@ -189,17 +247,30 @@ public static class Reconciler
     }
 
     private static PlanOperation PlanExistingIssue(
-        EngineConfig config, JournalView journal, TaskRecord task, RemoteIssue issue, string issueNum, ManagedSection current, string section)
+        EngineConfig config,
+        JournalView journal,
+        TaskRecord task,
+        RemoteIssue issue,
+        string issueNum,
+        ManagedSection current,
+        string section)
     {
         var key = task.ReadableKey;
         var bodyText = issue.Body.Or("");
+
+        // The section shows more than the evidence (commit, scan state, criteria), so it is refreshed
+        // whenever what it would show differs from what it shows.
         var stale = current.ContentHash != IssueBody.SectionHash(section);
-        var refreshed = stale ? IssueBody.ReplaceSection(bodyText, task.EvidenceHash, section).Or(bodyText) : bodyText;
+        var refreshed = stale
+            ? IssueBody.ReplaceSection(bodyText, task.EvidenceHash, section).Or(bodyText)
+            : bodyText;
 
         if (!issue.IsOpen)
         {
             if (!journal.ResolvedByEngine.Contains(issue.Number))
+            {
                 return new ReportOnly(task.TaskId, key, $"#{issueNum} was closed by a person and the finding is back; the engine does not reopen it.", new Some<long>(issue.Number));
+            }
             return config.EffectivePolicy.ReopenResolved
                 ? new ReopenIssue(task.TaskId, key, $"#{issueNum} was resolved by the engine and the finding is back.", issue.Number, refreshed, Snapshot(issue))
                 : new ReportOnly(task.TaskId, key, $"#{issueNum} is closed and the finding is back; the policy does not reopen.", new Some<long>(issue.Number));
@@ -211,19 +282,36 @@ public static class Reconciler
     }
 
     private static ImmutableArray<PlanOperation> PlanAbsent(
-        ScanResult scan, string tool, PlanOptions options, string taskId, ImmutableArray<Linked> linked,
-        ImmutableArray<JournalEntry> waiting, ImmutableSortedDictionary<long, ImmutableArray<JournalEntry>> pendingReopens)
+        ScanResult scan,
+        string tool,
+        PlanOptions options,
+        string taskId,
+        ImmutableArray<Linked> linked,
+        ImmutableArray<JournalEntry> waiting,
+        ImmutableSortedDictionary<long, ImmutableArray<JournalEntry>> pendingReopens)
     {
         var ops = ImmutableArray.CreateBuilder<PlanOperation>();
-        var ours = linked.Where(l => l.Link == Link.Managed && l.Marker switch { Some<IssueMarker> m => m.Value.Tool == tool, None => false }).ToImmutableArray();
-        if (ours is not [var firstOurs, ..]) return ops.ToImmutable();
+
+        // Only this scanner's issues are this scan's business; an issue whose markers are unclear is
+        // reported only when this task already carries this scanner's marker.
+        var ours = linked.Where(l => l.Link == Link.Managed && l.Marker switch
+        {
+            Some<IssueMarker> m => m.Value.Tool == tool,
+            None => false,
+        }).ToImmutableArray();
+        if (ours is not [var firstOurs, ..])
+        {
+            return ops.ToImmutable();
+        }
 
         var issue = firstOurs.Issue;
         var issueNum = issue.Number.ToString(CultureInfo.InvariantCulture);
         var key = $"#{issueNum} {issue.Title}";
         if (linked.FirstOrDefault(l => l.Link != Link.Managed) is { } firstUnclear)
         {
-            var why = firstUnclear.Link == Link.SeveralMarkers ? "holds the markers of several tasks" : "names this task but its marker line is gone";
+            var why = firstUnclear.Link == Link.SeveralMarkers
+                ? "holds the markers of several tasks"
+                : "names this task but its marker line is gone";
             ops.Add(new Conflict(taskId, key,
                 $"#{firstUnclear.Issue.Number.ToString(CultureInfo.InvariantCulture)} {why}; nothing is written or resolved until a person fixes it.",
                 linked.Select(l => l.Issue.Number).Distinct().Order().ToImmutableArray()));
@@ -236,20 +324,42 @@ public static class Reconciler
         }
 
         foreach (var entry in waiting)
+        {
             ops.Add(new AdoptIssue(taskId, key, $"Pending create {entry.OpId} reached GitHub as #{issueNum}.", entry.OpId, issue.Number));
+        }
         if (issue.IsOpen && pendingReopens.TryGetValue(issue.Number, out var openReopens))
+        {
             foreach (var entry in openReopens)
-                ops.Add(new AdoptIssue(taskId, key, $"Pending reopen {entry.OpId} reached GitHub on #{issueNum}.", entry.OpId, issue.Number, OperationKind.Reopen));
+            {
+                ops.Add(new AdoptIssue(taskId, key, $"Pending reopen {entry.OpId} reached GitHub on #{issueNum}.",
+                    entry.OpId, issue.Number, OperationKind.Reopen));
+            }
+        }
 
-        if (!issue.IsOpen || IsDismissed(issue)) return ops.ToImmutable();
+        if (!issue.IsOpen || IsDismissed(issue))
+        {
+            return ops.ToImmutable();
+        }
         if (!scan.Run.Complete)
+        {
             ops.Add(new ReportOnly(taskId, key, $"#{issueNum} is absent from an incomplete scan; it stays open.", new Some<long>(issue.Number)));
+        }
         else if (!options.Resolve)
+        {
             ops.Add(new ReportOnly(taskId, key, $"#{issueNum} is absent from a complete scan. Close it with `sync --apply --resolve` once the fix is verified.", new Some<long>(issue.Number)));
-        else if (firstOurs.Marker switch { Some<IssueMarker> { Value.Section: Some<ManagedSection> s } => s.Value.Intact, Some<IssueMarker> or None => false })
+        }
+        else if (firstOurs.Marker switch
+        {
+            Some<IssueMarker> { Value.Section: Some<ManagedSection> s } => s.Value.Intact,
+            Some<IssueMarker> or None => false,
+        })
+        {
             ops.Add(new ResolveIssue(taskId, key, $"#{issueNum} is absent from a complete scan.", issue.Number, issue.Body.Or(""), Snapshot(issue)));
+        }
         else
+        {
             ops.Add(new Conflict(taskId, key, $"#{issueNum} has a managed section a person edited or removed; resolve it by hand.", [issue.Number]));
+        }
         return ops.ToImmutable();
     }
 }

@@ -15,7 +15,7 @@ public static class ScanInputFiles
         ReadInput(path) switch
         {
             Error<string> error => new Error<string>(error.Reason),
-            Ok<(string Text, InputFile Input)> read => EngineJson.Deserialize<ScanReport>(read.Value.Text, path) switch
+            Ok<(string Text, InputFile Input)> read => EngineJson.DeserializeScanReport(read.Value.Text, path) switch
             {
                 Error<string> error => new Error<string>(error.Reason),
                 Ok<ScanReport> report => ScanInputs.ValidateScanReport(report.Value, read.Value.Input, path),

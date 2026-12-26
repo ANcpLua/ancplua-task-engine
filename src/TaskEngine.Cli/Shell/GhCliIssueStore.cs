@@ -22,6 +22,8 @@ public sealed partial class GhCliIssueStore(RepositoryRef repository, TimeSpan t
 
     public async Task<ImmutableArray<RemoteIssue>> ListAsync(CancellationToken cancellationToken)
     {
+        // Oldest first: an issue created while the pages are read lands on the last page instead of
+        // shifting every page and hiding one issue between two pages.
         var output = await RunReadAsync(["api", "--paginate", "--slurp", $"{IssuesPath}?state=all&per_page=100&sort=created&direction=asc"], cancellationToken);
         return IssueJson.ParseList(output, $"gh api {IssuesPath}") switch
         {
@@ -139,6 +141,7 @@ public sealed partial class GhCliIssueStore(RepositoryRef repository, TimeSpan t
         var stdout = process.StandardOutput.ReadToEndAsync(cancellationToken);
         var stderr = process.StandardError.ReadToEndAsync(cancellationToken);
 
+        // The deadline covers sending the request body too: a gh that never reads must not hang the sync.
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(timeout);
         try

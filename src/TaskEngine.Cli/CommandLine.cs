@@ -31,19 +31,34 @@ public sealed record CliEnvironment(
 /// <summary>The imperative shell for <c>task-engine</c> (docs/task-engine-spec.md, "Commands").</summary>
 public static class CommandLine
 {
-    public const int Success = CliArgs.Success, Failure = CliArgs.Failure, Usage = CliArgs.Usage, NeedsAttention = CliArgs.NeedsAttention;
+    public const int Success = CliArgs.Success;
+    public const int Failure = CliArgs.Failure;
+    public const int Usage = CliArgs.Usage;
+    public const int NeedsAttention = CliArgs.NeedsAttention;
 
     private sealed class UsageException(string message) : Exception(message);
 
     public static async Task<int> RunAsync(IReadOnlyList<string> argv, CliEnvironment env, CancellationToken ct = default)
     {
-        if (argv.Count == 0) { await env.Out.WriteLineAsync(CliFormatter.HelpText, ct); return Usage; }
-        if (argv[0] is "help" or "--help" or "-h") { await env.Out.WriteLineAsync(CliFormatter.HelpText, ct); return Success; }
+        if (argv.Count == 0)
+        {
+            await env.Out.WriteLineAsync(CliFormatter.HelpText, ct);
+            return Usage;
+        }
+        if (argv[0] is "help" or "--help" or "-h")
+        {
+            await env.Out.WriteLineAsync(CliFormatter.HelpText, ct);
+            return Success;
+        }
 
         try
         {
             var args = UsageOr(CliArgs.Parse([.. argv]));
-            if (args.Flag("help")) { await env.Out.WriteLineAsync(CliFormatter.HelpText, ct); return Success; }
+            if (args.Flag("help"))
+            {
+                await env.Out.WriteLineAsync(CliFormatter.HelpText, ct);
+                return Success;
+            }
             var repo = Path.GetFullPath(args.Option("repo").Or(env.CurrentDirectory), env.CurrentDirectory);
             var stateOverride = args.Option("state") switch { Some<string> s => Path.GetFullPath(s.Value, env.CurrentDirectory), None => null };
             var c = new Context(env, repo, stateOverride);
