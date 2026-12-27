@@ -2,15 +2,22 @@
   "manifest_version": 3,
   "name": "ANcpLua Task Engine",
   "short_name": "Task Engine",
-  "version": "0.1.0",
-  "description": "Reads task documents from your own task engine and hands their full prompt to Claude.",
+  "version": "0.2.0",
+  "description": "Shows up to three open repository suggestions under the claude.ai composer using your local helper.",
   "minimum_chrome_version": "116",
-  "permissions": ["sidePanel", "storage", "scripting"],
-  "host_permissions": ["https://claude.ai/*"],
+  "permissions": ["sidePanel"],
+  "host_permissions": ["https://claude.ai/*", "http://127.0.0.1/*"],
   "background": { "service_worker": "background.js", "type": "module" },
+  "content_scripts": [
+    {
+      "matches": ["https://claude.ai/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
   "side_panel": { "default_path": "sidepanel.html" },
   "action": {
-    "default_title": "Open the task panel",
+    "default_title": "Open repository suggestions",
     "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" }
   },
   "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" }

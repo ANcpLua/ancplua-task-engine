@@ -1,61 +1,84 @@
 # ancplua-task-engine
 
-**Archived on 2026-12-27.** The engine works and its tests pass, but apart from trial runs it was not used. What it was
-meant for, showing Claude what you mean and handing over the prompt, [Sketch in Vitals](https://github.com/ANcpLua/vitals#sketch)
-does now, over every app on the Mac.
+Shows up to three open repository suggestions **directly under the `claude.ai` new-chat composer**,
+so you open `claude.ai`, click **Full context**, **Copy**, or **Insert**, and Claude immediately
+has everything it needs to start.
 
-Turns a repository's findings into complete task documents with stable identities, keeps them in
-GitHub Issues without duplicates, and hands their full prompt to Claude: in a Git worktree with
-Claude Code, or on claude.ai through a Chrome side panel.
+No manual JSON imports. No issue manager. No LLM API keys. Claude on `claude.ai` in Chrome only.
 
-Local-first. Git-native. Idempotent. Claude only.
+## How it works
 
-![System architecture](docs/assets/01-system-architecture.svg)
+Two runtime Bun + TypeScript workspaces share one type contract (plus `tools/store-publish/` for
+Chrome Web Store checks and uploads):
 
-## Use the engine
+- **`helper/`** — a tiny read-only loopback server (`http://127.0.0.1:47831`) that uses your
+  already-authenticated `gh` CLI (seeing private repos and getting 5,000 req/hr instead of 60/hr
+  without storing any token in the browser) plus existing local `.sarif` files on disk (without
+  running builds).
+- **`extension/`** — a Chrome Manifest V3 extension that mounts up to three cards inside a Shadow
+  DOM directly beneath the `claude.ai` new-chat composer (`/` and `/new`), with a toolbar side panel
+  fallback if `claude.ai` changes its DOM.
 
-Requires the .NET SDK from `global.json` (11.0.101 on 2026-12-13) and, for GitHub, an authenticated `gh`.
+### Ranking and safety invariants
+
+1. **Priority order (capped at 3, deterministic):** failing latest run of an active workflow on the
+   default branch → open GitHub issues (excluding PRs and Renovate's Dependency Dashboard) →
+   existing local SARIF analyzer warnings/errors grouped by `(repo, ruleId)` (`N cases`). Archived
+   repositories, PR-only failures, and cancelled runs are ignored.
+2. **Never auto-submits:** Insert populates the composer and reads it back; if text is already in
+   the composer, it asks inline confirmation (bound to an FNV-1a fingerprint of that text) before
+   replacing.
+3. **Untrusted text stays data:** GitHub titles/bodies render via `textContent` (zero `innerHTML`)
+   and are blockquoted (`> ...`) with source link and timestamp inside the generated prompt.
+4. **Error vs. empty:** unreachable helper or GitHub errors show *"Could not check repositories"*,
+   never *"Nothing open"*.
+5. **Graceful fallback:** if no unique composer is found, `claude.ai` stays untouched and Copy still
+   works in the side panel.
+
+## Run locally
+
+Requires Bun `1.5.0` (`mise.toml`) and an authenticated `gh` CLI (`gh auth status`).
 
 ```sh
-alias task-engine='dotnet run --project ~/RiderProjects/ancplua-task-engine/src/TaskEngine.Cli --'
-
-cd ~/RiderProjects/some-repo
-task-engine init --owner ANcpLua --name some-repo     # writes .taskengine/config.json
-task-engine scan --sarif artifacts/analyzers.sarif     # or --input scan-report.json
-task-engine suggest                                   # tasks of the latest scan
-task-engine prompt FP0302                             # the full prompt for one task
-task-engine export --out tasks.json                   # for the Chrome side panel
-task-engine sync                                      # the plan against GitHub Issues, writes nothing
-task-engine sync --apply                              # writes the plan, journaled, one writer
-task-engine run FP0302 --launch                       # worktree at the commit, Claude Code with the prompt
+bun install
+TASK_ENGINE_REPOS=owner/repo bun run helper   # omit TASK_ENGINE_REPOS if ~/.local/share/chezmoi/docs/mac/agents.md exists
+TASK_ENGINE_REPOS=owner/repo bun run live     # one-shot CLI view of what the helper sees right now
+bun run --filter @ancplua-task-engine/extension build
 ```
 
-Add `.taskengine/state/` to the target repository's `.gitignore`. The commands, inputs, outputs
-and safety rules are in [docs/task-engine-spec.md](docs/task-engine-spec.md).
+Then in Chrome (`chrome://extensions`), turn on **Developer mode**, choose **Load unpacked**, and
+select `extension/dist-chrome`, then open `https://claude.ai/new`.
 
-## Use the side panel
+Configuration environment variables for `helper`:
+- `TASK_ENGINE_PORT` (default `47831`; `extension/src/background.ts` hardcodes `http://127.0.0.1:47831`
+  with no runtime port setting, so changing `TASK_ENGINE_PORT` requires editing `extension/src/background.ts`
+  and rebuilding the extension, or the extension reports *"Could not check repositories"*)
+- `TASK_ENGINE_REPOS` (comma-separated override, e.g. `owner/repo-a,owner/repo-b`; required on
+  machines without `~/.local/share/chezmoi/docs/mac/agents.md`)
+- `TASK_ENGINE_OWNER` (default `ANcpLua`, prepended to repo names without `owner/`)
+- `TASK_ENGINE_AGENTS_MD` (default `~/.local/share/chezmoi/docs/mac/agents.md`; `parseWorkingRadius`
+  in `helper/src/agents-radius.ts` reads the `leaving <N> active: <comma/and-separated list>` sentence
+  and optional `; plus ...` clause inside `## Working radius`, not an arbitrary Markdown list)
+- `TASK_ENGINE_REPOS_DIR` (default `~/RiderProjects`, scanned read-only to depth 3 for existing
+  `.sarif` files while skipping `.git`, `node_modules`, `bin`, `obj`, `.idea`, `.vs`, and
+  `dist-chrome`; `dotfiles` always scans `~/.local/share/chezmoi`)
 
-Install it from the Chrome Web Store once it is listed (see below), or load the unpacked build:
-`bun install && bun run --filter @ancplua-task-engine/extension build`, then in
-`chrome://extensions` turn on Developer mode, choose *Load unpacked* and pick `extension/dist-chrome`.
-A released zip must be extracted first. Click the toolbar button to open the panel, then Import the
-file from `task-engine export`.
+## Develop and verify
 
-## Develop
-
-| Part | Gate |
-| --- | --- |
-| Engine | `dotnet build ancplua-task-engine.slnx -warnaserror`, `dotnet test --solution ancplua-task-engine.slnx`, and `dotnet tool restore` with `dotnet tool run ref warnings ancplua-task-engine.slnx --gate -c Debug` (the build's and Rider's warnings; [CLAUDE.md](CLAUDE.md), "Warnings") |
-| Extension | `bun install --frozen-lockfile`, `bun run check`, `bun run test:e2e` |
-
-`scripts/start-claude.sh` checks the toolchain and starts Claude Code on the next open item. The
-agent rules are in [CLAUDE.md](CLAUDE.md); the state of each phase is in
-[docs/implementation-status.md](docs/implementation-status.md).
+```sh
+bun install --frozen-lockfile
+bun run check           # helper + extension typecheck, unit tests, build, deterministic zip
+bunx --bun store-publish version
+bunx --bun store-publish lint
+bunx --bun store-publish readme --check
+(cd extension && bunx --bun playwright install chromium)   # once per machine
+bun run test:e2e        # Playwright Chromium E2E tests against local claude-shaped fixtures
+```
 
 ## Release
 
-A published GitHub release is the approval to ship: CI builds, tests and packages the extension and
-submits it to the Chrome Web Store. See [docs/release.md](docs/release.md).
+Publishing a GitHub release builds, tests, packages, attaches the zip, and submits it to the Chrome
+Web Store via `.github/workflows/release.yml` (see [docs/release.md](docs/release.md)).
 
 <!-- store-config:start -->
 | Store | Listing | Dashboard | API docs | Credentials (GitHub Actions secrets) | Notes |
@@ -63,8 +86,7 @@ submits it to the Chrome Web Store. See [docs/release.md](docs/release.md).
 | Chrome Web Store | [dlfpgbenlijfjadhehphgjlhdhjgikpf](https://chromewebstore.google.com/detail/ancplua-task-engine/dlfpgbenlijfjadhehphgjlhdhjgikpf) | [dashboard](https://chrome.google.com/webstore/devconsole) | [docs](https://developer.chrome.com/docs/webstore/using-api) | `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`, `CWS_PUBLISHER_ID` | OAuth client and refresh token live in ~/.config/vitals (see keys.json); in CI they are secrets of the chrome-web-store environment |
 <!-- store-config:end -->
 
-The table is generated from `store.config.json` (`bunx --bun store-publish readme --write`). It is
-empty until the Chrome Web Store item exists.
+The table is generated from `store.config.json` (`bunx --bun store-publish readme --write`).
 
 ## License
 

@@ -1,32 +1,32 @@
 # Privacy practices (developer dashboard answers)
 
-Kept here so the answers have a reviewed source. Paste them into the dashboard's Privacy tab when
-the item is created and whenever permissions change.
+Kept here so the answers have a reviewed source. Paste them into the dashboard Privacy tab
+whenever permissions change.
 
 ## Single purpose
 
-Show task documents exported by the user's own task engine and hand a task's full prompt to Claude
-on claude.ai.
+Display up to three open repository suggestions from the user's own local helper directly below
+the claude.ai new-chat composer and hand a selected prompt to Claude on user action.
 
 ## Permission justifications
 
-- **sidePanel**: the extension's only interface is its side panel.
-- **storage**: imported task documents and the user's prompt drafts are kept in the browser's local
-  extension storage.
-- **scripting**: when the user clicks Insert into Claude, a function runs once in the claude.ai tab
-  to put the prompt into the message box and read it back. It never sends the message.
-- **Host permission https://claude.ai/\***: needed by scripting for that one site. No other site is
-  accessed.
+- **sidePanel**: provides the fallback suggestion list so Copy and Full context keep working if
+  claude.ai changes its page structure and inline placement is skipped.
+- **Host permission https://claude.ai/\***: mounts the suggestion cards beneath the new-chat
+  composer and inserts a prompt into the composer when the user clicks Insert. Never reads chats
+  and never submits messages.
+- **Host permission http://127.0.0.1/\***: lets the background service worker read suggestion JSON
+  from the user's own local loopback helper without storing any GitHub token in the extension.
 
 ## Remote code
 
-No. All code is in the package; nothing is downloaded or evaluated at run time.
+No. All code is bundled in the extension package; nothing is downloaded or evaluated at run time.
 
 ## Data usage
 
-The extension collects no user data. Task documents and drafts stay in the browser's local storage
-and are never transmitted. No analytics, no tracking, no sale or transfer of data. Certify the
-three Developer Program Policy statements.
+The extension collects no user data. Suggestion cards come from the user's own local helper on
+127.0.0.1 and are never sent to third parties. No analytics, no tracking, no sale or transfer of
+data.
 
 ## Privacy policy URL
 

@@ -1,6 +1,6 @@
 /**
- * Builds the unpacked extension into dist-chrome/: Bun bundles the two entry points, the static files
- * are copied as they are. The output is what Playwright loads and what scripts/package.ts zips.
+ * Builds the unpacked extension into dist-chrome/: Bun bundles the MV3 service worker and side panel
+ * as ESM, and the claude.ai content script as a self-contained IIFE. Static files are copied as-is.
  */
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -12,7 +12,7 @@ const dist = join(root, "dist-chrome");
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
 
-const result = await Bun.build({
+const esmResult = await Bun.build({
   entrypoints: [join(root, "src/background.ts"), join(root, "src/sidepanel.ts")],
   outdir: dist,
   target: "browser",
@@ -21,8 +21,22 @@ const result = await Bun.build({
   sourcemap: "none",
   naming: "[name].js",
 });
-if (!result.success) {
-  for (const log of result.logs) console.error(log);
+if (!esmResult.success) {
+  for (const log of esmResult.logs) console.error(log);
+  process.exit(1);
+}
+
+const contentResult = await Bun.build({
+  entrypoints: [join(root, "src/content.ts")],
+  outdir: dist,
+  target: "browser",
+  format: "iife",
+  minify: false,
+  sourcemap: "none",
+  naming: "[name].js",
+});
+if (!contentResult.success) {
+  for (const log of contentResult.logs) console.error(log);
   process.exit(1);
 }
 
@@ -32,15 +46,16 @@ cpSync(join(root, "src/sidepanel.css"), join(dist, "sidepanel.css"));
 // Hidden files (.DS_Store from Finder) never belong in the package.
 cpSync(join(root, "public"), dist, { recursive: true, filter: source => !basename(source).startsWith(".") });
 
-// Every file the manifest names must exist in the build.
 const manifest = JSON.parse(readFileSync(join(dist, "manifest.json"), "utf8")) as {
   background: { service_worker: string };
+  content_scripts: { js: string[] }[];
   side_panel: { default_path: string };
   icons: Record<string, string>;
   action: { default_icon: Record<string, string> };
 };
 const referenced = [
   manifest.background.service_worker,
+  ...manifest.content_scripts.flatMap(cs => cs.js),
   manifest.side_panel.default_path,
   ...Object.values(manifest.icons),
   ...Object.values(manifest.action.default_icon),

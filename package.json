@@ -1,7 +1,7 @@
 {
   "name": "ancplua-task-engine",
   "private": true,
-  "description": "Local task engine and a Chrome side panel that hands its full task prompts to Claude.",
+  "description": "Repository suggestion cards directly beneath the claude.ai composer, powered by a local gh-backed helper.",
   "license": "Apache-2.0",
   "author": "Alexander Nachtmann ANcpLua",
   "repository": {
@@ -10,6 +10,7 @@
   },
   "type": "module",
   "workspaces": [
+    "helper",
     "extension",
     "tools/store-publish"
   ],
@@ -18,10 +19,11 @@
   },
   "packageManager": "bun@1.5.0",
   "scripts": {
-    "check": "bun run --filter @ancplua-task-engine/extension check",
+    "check": "bun run --filter @ancplua-task-engine/helper check && bun run --filter @ancplua-task-engine/extension check",
     "test:e2e": "bun run --filter @ancplua-task-engine/extension test:e2e",
     "package": "bun run --filter @ancplua-task-engine/extension package",
-    "diagrams": "bun scripts/render-diagrams.ts"
+    "helper": "bun run helper/src/server.ts",
+    "live": "bun run helper/src/cli.ts"
   },
   "devDependencies": {
     "@ancplua/store-publish": "workspace:*",

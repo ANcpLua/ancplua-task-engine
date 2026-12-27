@@ -1,8 +1,8 @@
 {
   "name": "@ancplua-task-engine/extension",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Chrome side panel for ancplua-task-engine task documents and their handoff to Claude.",
+  "description": "Chrome extension showing up to three open repository suggestions directly under the claude.ai composer.",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
@@ -17,7 +17,6 @@
   "devDependencies": {
     "@playwright/test": "1.66.1",
     "@types/chrome": "0.3.10",
-    "ajv": "8.21.0",
     "fflate": "0.8.4"
   }
 }

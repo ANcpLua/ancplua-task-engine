@@ -1,63 +1,107 @@
 /**
- * The store screenshots, from the real built extension: the side panel page is captured at panel
- * width with the engine's golden export imported, then placed on a 1280x800 canvas with a caption.
- * Run `bun run build` first, then `bun scripts/store-screenshots.ts`.
+ * Captures clean 1280x800 store screenshots of the rebuilt 3-card claude.ai integration
+ * using strictly synthetic public-safe fixture data (no private repos, names, or chat titles).
+ * Also writes an optional comparison screenshot when TASK_ENGINE_PREVIEW_OUT is set.
  */
-import { readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium, type Page } from "@playwright/test";
-import { goldenExport, launch } from "../tests/e2e/extension";
+import { extractAnalyzerCandidates, extractCiFailures, extractOpenIssues, selectTopCards } from "../../helper/src/rank";
+import type { GitHubRepoMeta, SuggestionsResponse } from "../../helper/src/types";
+import { launch } from "../tests/e2e/extension";
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const golden = JSON.parse(readFileSync(goldenExport, "utf8")) as { envelopes: { task: { ruleId: string; title: string } }[] };
-const fp0302 = golden.envelopes.find(e => e.task.ruleId === "FP0302")!.task.title;
+const here = dirname(fileURLToPath(import.meta.url));
+const imagesDir = resolve(here, "../store/images");
+mkdirSync(imagesDir, { recursive: true });
 
-const escape = (text: string): string => text.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-
-async function compose(panelShot: Buffer, eyebrow: string, title: string, lines: string[], out: string): Promise<void> {
-  const browser = await chromium.launch({ channel: "chromium" });
-  try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
-    await page.setContent(`<!doctype html><html><body style="margin:0;width:1280px;height:800px;background:#111318;font-family:Helvetica,Arial,sans-serif;display:flex;align-items:center;gap:72px;padding:0 88px;box-sizing:border-box">
-      <img src="data:image/png;base64,${panelShot.toString("base64")}" style="width:400px;height:720px;border:1px solid #39424E;border-radius:16px;box-shadow:0 24px 64px rgba(0,0,0,.5)">
-      <div style="max-width:620px">
-        <div style="color:#A3E635;font-size:15px;font-weight:700;letter-spacing:3px">${escape(eyebrow)}</div>
-        <div style="color:#F1F4F8;font-size:46px;font-weight:700;line-height:1.15;margin:18px 0 26px">${escape(title)}</div>
-        ${lines.map(l => `<p style="color:#A7B1C0;font-size:22px;line-height:1.5;margin:0 0 12px">${escape(l)}</p>`).join("")}
-      </div></body></html>`);
-    await page.screenshot({ path: join(root, out) });
-    console.log(`✓ ${out}`);
-  } finally {
-    await browser.close();
-  }
+function repo(name: string): GitHubRepoMeta {
+  return {
+    fullName: `acme/${name}`,
+    name,
+    defaultBranch: "main",
+    archived: false,
+    htmlUrl: `https://github.com/acme/${name}`,
+  };
 }
 
-async function panelShot(panel: Page): Promise<Buffer> {
-  return panel.screenshot({ clip: { x: 0, y: 0, width: 400, height: 720 } });
+function demoResponse(): SuggestionsResponse {
+  const analyzers = repo("alpha-analyzers");
+  const ext = repo("beta-extension");
+  const cli = repo("gamma-cli");
+
+  const ci = extractCiFailures(analyzers, [
+    {
+      id: 901,
+      workflowId: 11,
+      name: "CI",
+      headBranch: "main",
+      event: "push",
+      status: "completed",
+      conclusion: "failure",
+      htmlUrl: "https://github.com/acme/alpha-analyzers/actions/runs/901",
+      updatedAt: new Date(Date.now() - 12 * 60_000).toISOString(),
+      runNumber: 42,
+      headSha: "abcdef1234567890",
+    },
+  ]);
+
+  const issues = extractOpenIssues(ext, [
+    {
+      number: 18,
+      title: "Review extension test coverage",
+      body: "Verify fallback copy behavior and consent flow across all composer fixtures.",
+      state: "open",
+      htmlUrl: "https://github.com/acme/beta-extension/issues/18",
+      updatedAt: new Date(Date.now() - 45 * 60_000).toISOString(),
+      authorLogin: "maintainer",
+      isPullRequest: false,
+      labels: ["tests"],
+    },
+  ]);
+
+  const sarif = extractAnalyzerCandidates(
+    cli,
+    Array.from({ length: 5 }, (_, i) => ({
+      repoFullName: cli.fullName,
+      ruleId: "WD5002",
+      message: "Interpolated SQL string in query helper",
+      filePath: `src/Query${i + 1}.cs`,
+      line: 14 + i,
+      level: "warning" as const,
+      observedAt: new Date(Date.now() - 25 * 60_000).toISOString(),
+      sourceUrl: "https://github.com/acme/gamma-cli#sarif:artifacts/ward.sarif",
+    })),
+  );
+
+  return {
+    status: "ok",
+    checkedAt: new Date().toISOString(),
+    repoCount: 3,
+    totalCandidates: 3,
+    cards: selectTopCards([...sarif, ...issues, ...ci], 3),
+  };
 }
 
-const session = await launch();
+const session = await launch({ mode: "json", body: demoResponse() });
 try {
-  const panel = await session.panel();
-  await panel.setViewportSize({ width: 400, height: 720 });
-  await panel.emulateMedia({ colorScheme: "dark" });
-  await panel.locator("#import").setInputFiles(goldenExport);
-  await panel.locator("#status").filter({ hasText: "3 added" }).waitFor();
-  const list = await panelShot(panel);
+  const page = await session.claude("/new");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.locator("#ancplua-task-engine-root .te-card").first().waitFor({ state: "visible" });
 
-  await panel.getByRole("button", { name: fp0302 }).click();
-  await panel.locator("#title").filter({ hasText: fp0302 }).waitFor();
-  const detail = await panelShot(panel);
+  await page.screenshot({ path: resolve(imagesDir, "screenshot-01-task.png") });
 
-  await compose(detail, "THE WHOLE TASK", "Read every finding before anything runs.",
-    ["Repository, commit, findings with their locations and the acceptance criteria, next to the page you work on.",
-     "Copy the full prompt, open Claude, or insert it into your open Claude chat. Nothing is sent for you."],
-    "store/images/screenshot-01-task.png");
-  await compose(list, "YOUR OWN ENGINE", "Import the tasks your engine exported.",
-    ["Importing the same file twice changes nothing.",
-     "Newer evidence for a known task waits until you review it. Tasks stay in your browser."],
-    "store/images/screenshot-02-tasks.png");
+  const previewOut = process.env.TASK_ENGINE_PREVIEW_OUT;
+  if (previewOut) {
+    await page.setViewportSize({ width: 920, height: 860 });
+    await page.screenshot({ path: previewOut });
+    await page.setViewportSize({ width: 1280, height: 800 });
+  }
+
+  // Second store screenshot: Full context expanded on first card.
+  await page.locator('#ancplua-task-engine-root .te-card').first().locator('[data-action="context"]').click();
+  await page.locator("#ancplua-task-engine-root .te-context pre").waitFor({ state: "visible" });
+  await page.screenshot({ path: resolve(imagesDir, "screenshot-02-tasks.png") });
+  console.log("✓ captured updated 1280x800 store screenshots");
 } finally {
   await session.close();
 }
