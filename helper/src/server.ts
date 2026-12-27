@@ -54,6 +54,15 @@ export function startHelperServer(options: HelperServerOptions = {}): RunningHel
     hostname,
     port,
     async fetch(req) {
+      const activePort = server.port ?? port;
+      const hostHeader = (req.headers.get("host") ?? "").trim().toLowerCase();
+      if (hostHeader !== `127.0.0.1:${activePort}` && hostHeader !== `localhost:${activePort}`) {
+        return Response.json(
+          { error: "Forbidden host" },
+          { status: 403, headers: { "Cache-Control": "no-store" } },
+        );
+      }
+
       const url = new URL(req.url);
       if (req.method === "GET" && url.pathname === "/health") {
         return Response.json(

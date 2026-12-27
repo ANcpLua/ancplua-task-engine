@@ -245,4 +245,45 @@ describe("real-life suggestion rules", () => {
       server.stop();
     }
   });
+
+  test("loopback server rejects non-loopback Host headers with 403 (DNS rebinding guard)", async () => {
+    const server = startHelperServer({
+      port: 0,
+      collect: async () => ({
+        status: "ok",
+        checkedAt: "2026-12-27T12:00:00Z",
+        repoCount: 1,
+        totalCandidates: 0,
+        cards: [],
+      }),
+    });
+    try {
+      const evilSuggestions = await fetch(`${server.url}/suggestions`, {
+        headers: { Host: "evil.example" },
+      });
+      expect(evilSuggestions.status).toBe(403);
+
+      const evilHealth = await fetch(`${server.url}/health`, {
+        headers: { Host: `evil.example:${server.port}` },
+      });
+      expect(evilHealth.status).toBe(403);
+
+      const wrongPort = await fetch(`${server.url}/suggestions`, {
+        headers: { Host: `127.0.0.1:${server.port + 1}` },
+      });
+      expect(wrongPort.status).toBe(403);
+
+      const allowedIp = await fetch(`${server.url}/suggestions`, {
+        headers: { Host: `127.0.0.1:${server.port}` },
+      });
+      expect(allowedIp.status).toBe(200);
+
+      const allowedLocalhost = await fetch(`${server.url}/health`, {
+        headers: { Host: `localhost:${server.port}` },
+      });
+      expect(allowedLocalhost.status).toBe(200);
+    } finally {
+      server.stop();
+    }
+  });
 });
