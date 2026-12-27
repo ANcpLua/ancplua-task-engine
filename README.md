@@ -1,5 +1,9 @@
 # ancplua-task-engine
 
+**Archived on 2026-12-27.** The engine works and its tests pass, but apart from trial runs it was not used. What it was
+meant for, showing Claude what you mean and handing over the prompt, [Sketch in Vitals](https://github.com/ANcpLua/vitals#sketch)
+does now, over every app on the Mac.
+
 Turns a repository's findings into complete task documents with stable identities, keeps them in
 GitHub Issues without duplicates, and hands their full prompt to Claude: in a Git worktree with
 Claude Code, or on claude.ai through a Chrome side panel.
