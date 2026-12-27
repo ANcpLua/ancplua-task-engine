@@ -1,4 +1,4 @@
-[assembly: Fprog.FunctionalCore]
+[assembly: Ward.FunctionalCore]
 
 namespace Ancplua.TaskEngine.Core;
 

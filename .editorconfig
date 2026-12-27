@@ -23,7 +23,7 @@ csharp_style_namespace_declarations = file_scoped:warning
 dotnet_analyzer_diagnostic.category-Unions.severity = error
 
 # SHA256.HashData and CultureInvariant Regex over fixed patterns are deterministic pure functions (verified zero-effect by `ref effects --pure`).
-fprog_pure_apis = System.Security.Cryptography.SHA256, System.Text.RegularExpressions
+ward_pure_apis = System.Security.Cryptography.SHA256, System.Text.RegularExpressions
 
 [*.md]
 trim_trailing_whitespace = false

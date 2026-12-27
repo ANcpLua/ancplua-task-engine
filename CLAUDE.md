@@ -61,11 +61,13 @@ the switches that side-load an unpacked extension (Playwright's Chrome extension
 
 What the compiler, the .NET analyzers and Rider report as a warning comes from the shared rule set. Since
 2026-12-11 the root `Directory.Build.props` names the MSBuild SDK `ANcpLua.NET.Sdk` first (`<Sdk Name=... />`) and
-`global.json` pins its version under `msbuild-sdks`; it brings the rule files and the defaults `LangVersion`,
-`Nullable`, `ImplicitUsings` and `GenerateDocumentationFile`. Since 6.1 it also installs the analyzer package
-`ANcpLua.Ward` in every C# project, and since 6.2 the banned-API list (RS0030, `Config/BannedSymbols.txt` in the
-package); with 6.2.1 on 2026-12-13 neither reports anything here. The set's spec is
-`docs/specs/shared-rule-set.md` in `ANcpLua/ANcpLua.NET.Sdk`; its README section "Moving to 6.0" says what 6.0 changed.
+`global.json` pins its version under `msbuild-sdks` (`7.0.0` since 2026-12-27); it brings the rule files and the
+defaults `LangVersion`, `Nullable`, `ImplicitUsings` and `GenerateDocumentationFile`. It installs the analyzer
+package `ANcpLua.Ward` (1.0.1 in SDK 7.0.0, which absorbed `ANcpLua.Fprog.Analyzers` without legacy `FP` IDs) in
+every C# project and the banned-API list (RS0030, `Config/BannedSymbols.txt` in the package). SDK 7.0.0 no longer
+forces `TreatWarningsAsErrors` by default (CI still passes `-warnaserror` and runs `ref warnings --gate`). The
+set's spec is `docs/specs/shared-rule-set.md` in `ANcpLua/ANcpLua.NET.Sdk`; its README section "Moving to 7.0" says
+what 7.0 changed.
 
 - `ref warnings ancplua-task-engine.slnx --gate -c Debug` builds the solution in place and runs the pinned `jb`
   (RefTrace and JetBrains.ReSharper.GlobalTools are pinned in `.config/dotnet-tools.json`). It prints each warning and
@@ -75,26 +77,31 @@ package); with 6.2.1 on 2026-12-13 neither reports anything here. The set's spec
 - Fix a finding by a text edit where it is reported, then run again: the set holds only rules whose fix is such an
   edit, and the second run shows whether the fix brought a new finding.
 - A rule that is wrong for this repository is switched once, in `.editorconfig` under `[*.cs]` with the reason in a
-  comment above the key, so the decision stands in one place instead of a suppression at each finding. On 2026-12-11
-  the one deviation is `csharp_style_namespace_declarations = file_scoped:warning`. There is no `#pragma warning
-  disable`, `[SuppressMessage]` or `NoWarn` in the repository, and the gate's output has no line that the code cannot
-  remove, so there is no file of accepted lines.
+  comment above the key, so the decision stands in one place instead of a suppression at each finding. As of
+  2026-12-27 `[*.cs]` holds three entries: `csharp_style_namespace_declarations = file_scoped:warning`,
+  `dotnet_analyzer_diagnostic.category-Unions.severity = error`, and
+  `ward_pure_apis = System.Security.Cryptography.SHA256, System.Text.RegularExpressions` (for `SHA256.HashData` and
+  `RegexOptions.CultureInvariant` `[GeneratedRegex]` over fixed patterns, verified zero-effect by
+  `ref effects --pure`). There is no `#pragma warning disable`, `[SuppressMessage]` or `NoWarn` in the repository,
+  and the gate's output has no line that the code cannot remove, so there is no file of accepted lines.
 - Raise `ANcpLua.NET.Sdk` in `global.json`, then run the gate: a newer set can report new findings.
 
 ## Functional core
 
 - `src/TaskEngine` (`Ancplua.TaskEngine.dll`, `Ancplua.TaskEngine.Core.*`) is the pure functional core,
-  marked with `[assembly: Fprog.FunctionalCore]` (`ANcpLua.Fprog.Analyzers`, defining `FPROG_TYPES`). Keep it
-  pure, immutable and total: no I/O, clock, randomness, environment, current culture, mutable state,
-  `System.Text.Json`, `System.Text.RegularExpressions` or `async`. Return missing or failed external inputs as
-  `Fprog.Option<T>` or `Fprog.Result<T, TError>`.
+  marked with `[assembly: Ward.FunctionalCore]` (`ANcpLua.Ward`, installed by `ANcpLua.NET.Sdk`, with
+  `<WardTypes>true</WardTypes>` set only in `src/TaskEngine/TaskEngine.csproj` so referencing projects avoid
+  `CS0436`). Keep it pure, immutable and total: no I/O, clock, randomness, environment, current culture, mutable
+  state, `System.Text.Json`, or `async` (`SHA256.HashData` and `RegexOptions.CultureInvariant` `[GeneratedRegex]`
+  over fixed patterns are allowed via `ward_pure_apis` in `.editorconfig` and verified zero-effect by
+  `ref effects --pure`). Return missing or failed external inputs as `Ward.Option<T>` or `Ward.Result<T, TError>`.
 - `src/TaskEngine.Cli` (`task-engine.dll`) is the one imperative shell: filesystem, symlink resolution, JSON
   serialization, `git`, `gh`, `claude`, lock, journal I/O, clock, GUIDs and console I/O live there. It reads
   inputs up front, passes plain values into Core, and writes results back.
-- Keep `[assembly: Fprog.FunctionalCore]` in place and leave `#pragma warning disable`, `[SuppressMessage]`
-  and `<NoWarn>` for `FP` rules out of source and project files. CI proves purity on every push via both
-  `ANcpLua.Fprog.Analyzers` at compile time and `ref effects ... --type 'Ancplua.TaskEngine.Core.*' --pure`
-  on the Release DLLs.
+- Keep `[assembly: Ward.FunctionalCore]` in place and leave `#pragma warning disable`, `[SuppressMessage]`
+  and `<NoWarn>` for `WD` rules out of source and project files. CI proves purity on every push via
+  `ANcpLua.Ward` at compile time, `ref effects ... --type 'Ancplua.TaskEngine.Core.*' --pure` on the Release
+  DLLs, and `! git grep -n '"WD8901' -- '*.cs'` in `.github/workflows/ci.yml`.
 
 ## Engine rules
 

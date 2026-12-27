@@ -5,7 +5,7 @@
     "allowPrerelease": false
   },
   "msbuild-sdks": {
-    "ANcpLua.NET.Sdk": "6.2.34",
+    "ANcpLua.NET.Sdk": "7.0.0",
     "MSTest.Sdk": "4.5.3"
   },
   "test": {

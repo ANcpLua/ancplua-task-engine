@@ -14,7 +14,7 @@ using Ancplua.TaskEngine.GitHub;
 using Ancplua.TaskEngine.Import;
 using Ancplua.TaskEngine.Reconciliation;
 using Ancplua.TaskEngine.State;
-using Fprog;
+using Ward;
 
 namespace Ancplua.TaskEngine.Cli;
 
@@ -102,7 +102,13 @@ public static class CommandLine
 
     private static void RequireAllowed(CliArgs args, params string[] allowed)
     {
-        if (args.CheckAllowed(allowed) is Some<string> bad) throw new UsageException(bad.Value);
+        switch (args.CheckAllowed(allowed))
+        {
+            case Some<string> bad:
+                throw new UsageException(bad.Value);
+            case None:
+                break;
+        }
     }
 
     private static async Task<int> FailAsync(TextWriter error, string message, int exitCode)
@@ -188,14 +194,19 @@ public static class CommandLine
             ? scan.Tasks
             : args.Positional.Select(s => Unwrap(TaskSelector.Select(scan, s))).DistinctBy(t => t.TaskId, StringComparer.Ordinal).ToImmutableArray();
         var json = EngineJson.Serialize(TaskRenderer.Export(scan, tasks, EngineInfo.Generator));
-        if (output is Some<string> outFile)
+        return output switch
         {
-            var full = c.FullPath(outFile.Value);
+            Some<string> outFile => await WriteExportFileAsync(outFile.Value),
+            None => await WriteAsync(c.Out, json, ct),
+        };
+
+        async Task<int> WriteExportFileAsync(string outFile)
+        {
+            var full = c.FullPath(outFile);
             StateFiles.WriteAtomic(full, json);
             await c.Out.WriteLineAsync($"Wrote {tasks.Length} task(s) to {full}.", ct);
             return Success;
         }
-        return await WriteAsync(c.Out, json, ct);
     }
 
     private static async Task<int> SyncAsync(Context c, CliArgs args, CancellationToken ct)

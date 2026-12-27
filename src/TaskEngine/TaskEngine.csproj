@@ -3,12 +3,8 @@
     <PropertyGroup>
         <RootNamespace>Ancplua.TaskEngine.Core</RootNamespace>
         <AssemblyName>Ancplua.TaskEngine</AssemblyName>
-        <DefineConstants>$(DefineConstants);FPROG_TYPES</DefineConstants>
+        <WardTypes>true</WardTypes>
     </PropertyGroup>
-
-    <ItemGroup>
-        <PackageReference Include="ANcpLua.Fprog.Analyzers" Version="0.22.0" PrivateAssets="all" />
-    </ItemGroup>
 
     <ItemGroup>
         <InternalsVisibleTo Include="Ancplua.TaskEngine.Tests" />

@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using System.Text;
 using Ancplua.TaskEngine.Core.State;
-using Fprog;
+using Ward;
 
 namespace Ancplua.TaskEngine.State;
 
@@ -47,9 +47,13 @@ public sealed class Journal(string path, TimeProvider time)
         foreach (var line in File.ReadAllLines(Path))
         {
             if (line.Length == 0) continue;
-            if (EngineJson.TryDeserializeLine<JournalEntry>(line) is Some<JournalEntry> entry)
+            switch (EngineJson.TryDeserializeLine<JournalEntry>(line))
             {
-                entries.Add(entry.Value);
+                case Some<JournalEntry> entry:
+                    entries.Add(entry.Value);
+                    break;
+                case None:
+                    break;
             }
         }
         return entries.ToImmutable();

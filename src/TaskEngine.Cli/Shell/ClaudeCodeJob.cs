@@ -5,7 +5,7 @@ using Ancplua.TaskEngine.Core.Execution;
 using Ancplua.TaskEngine.Core.Model;
 using Ancplua.TaskEngine.Core.Rendering;
 using Ancplua.TaskEngine.State;
-using Fprog;
+using Ward;
 
 namespace Ancplua.TaskEngine.Execution;
 
@@ -15,54 +15,62 @@ public static class ClaudeCodeJob
         string repositoryRoot, StateStore state, ScanResult scan, TaskRecord task, string worktreeRoot, bool again,
         TimeProvider time, CancellationToken cancellationToken)
     {
-        var jobIdResult = Identity.Job(task.TaskId, task.EvidenceHash, scan.Commit);
-        if (jobIdResult is not Ok<string> okJobId)
+        return Identity.Job(task.TaskId, task.EvidenceHash, scan.Commit) switch
         {
-            return new Error<string>(jobIdResult is Error<string> err ? err.Reason : "Could not compute job id.");
-        }
-        var jobId = okJobId.Value;
+            Ok<string> okJobId => await PrepareWithJobIdAsync(okJobId.Value),
+            Error<string> err => err,
+        };
 
-        var jobDirectory = Path.Combine(state.JobsDirectory, jobId);
-        var recordPath = Path.Combine(jobDirectory, "job.json");
-        if (File.Exists(recordPath) && !again)
+        async Task<Result<JobRecord, string>> PrepareWithJobIdAsync(string jobId)
         {
-            return EngineJson.Deserialize<JobRecord>(File.ReadAllText(recordPath), recordPath)
-                .Bind<JobRecord>(existing => new Error<string>(
-                    $"Job {Identity.Short(jobId)} for this task, evidence and commit exists since {existing.CreatedAt:u} (worktree {existing.Worktree}). Pass --again to run it once more."));
-        }
-
-        var suffix = File.Exists(recordPath) ? $"-{time.GetUtcNow():yyyyMMddHHmmss}-{Guid.CreateVersion7().ToString("N")[..6]}" : "";
-        var worktree = Path.Combine(worktreeRoot, $"{task.ShortId}-{Identity.Short(jobId)}{suffix}");
-        if (Directory.Exists(worktree))
-        {
-            return new Error<string>($"{worktree} exists already; remove it or pass a different --worktree-root.");
-        }
-
-        if (await GitAsync(repositoryRoot, cancellationToken, "cat-file", "-e", $"{scan.Commit}^{{commit}}") is Error<string> catError)
-        {
-            return catError;
-        }
-        if (await GitAsync(repositoryRoot, cancellationToken, "worktree", "add", "--detach", worktree, scan.Commit) is Error<string> addError)
-        {
-            return addError;
-        }
-
-        try
-        {
-            var promptFile = Path.Combine(jobDirectory, "prompt.md");
-            StateFiles.WriteAtomic(promptFile, TaskRenderer.Prompt(scan, task));
-            var record = new JobRecord(jobId, task.TaskId, task.EvidenceHash, scan.Commit, worktree, promptFile, time.GetUtcNow());
-            if (suffix.Length > 0)
+            var jobDirectory = Path.Combine(state.JobsDirectory, jobId);
+            var recordPath = Path.Combine(jobDirectory, "job.json");
+            if (File.Exists(recordPath) && !again)
             {
-                StateFiles.WriteAtomic(Path.Combine(jobDirectory, $"job{suffix}.json"), EngineJson.Serialize(record));
+                return EngineJson.Deserialize<JobRecord>(File.ReadAllText(recordPath), recordPath)
+                    .Bind<JobRecord>(existing => new Error<string>(
+                        $"Job {Identity.Short(jobId)} for this task, evidence and commit exists since {existing.CreatedAt:u} (worktree {existing.Worktree}). Pass --again to run it once more."));
             }
-            StateFiles.WriteAtomic(recordPath, EngineJson.Serialize(record));
-            return new Ok<JobRecord>(record);
-        }
-        catch
-        {
-            await TryRemoveWorktreeAsync(repositoryRoot, worktree);
-            throw;
+
+            var suffix = File.Exists(recordPath) ? $"-{time.GetUtcNow():yyyyMMddHHmmss}-{Guid.CreateVersion7().ToString("N")[..6]}" : "";
+            var worktree = Path.Combine(worktreeRoot, $"{task.ShortId}-{Identity.Short(jobId)}{suffix}");
+            if (Directory.Exists(worktree))
+            {
+                return new Error<string>($"{worktree} exists already; remove it or pass a different --worktree-root.");
+            }
+
+            switch (await GitAsync(repositoryRoot, cancellationToken, "cat-file", "-e", $"{scan.Commit}^{{commit}}"))
+            {
+                case Ok<int>:
+                    break;
+                case Error<string> catError:
+                    return catError;
+            }
+            switch (await GitAsync(repositoryRoot, cancellationToken, "worktree", "add", "--detach", worktree, scan.Commit))
+            {
+                case Ok<int>:
+                    break;
+                case Error<string> addError:
+                    return addError;
+            }
+
+            try
+            {
+                var promptFile = Path.Combine(jobDirectory, "prompt.md");
+                StateFiles.WriteAtomic(promptFile, TaskRenderer.Prompt(scan, task));
+                var record = new JobRecord(jobId, task.TaskId, task.EvidenceHash, scan.Commit, worktree, promptFile, time.GetUtcNow());
+                if (suffix.Length > 0)
+                {
+                    StateFiles.WriteAtomic(Path.Combine(jobDirectory, $"job{suffix}.json"), EngineJson.Serialize(record));
+                }
+                StateFiles.WriteAtomic(recordPath, EngineJson.Serialize(record));
+                return new Ok<JobRecord>(record);
+            }
+            catch
+            {
+                await TryRemoveWorktreeAsync(repositoryRoot, worktree);
+                throw;
+            }
         }
     }
 
