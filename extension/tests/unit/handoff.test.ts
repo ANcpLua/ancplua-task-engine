@@ -1,7 +1,36 @@
 import { describe, expect, test } from "bun:test";
+import { matchesInsertedText } from "../../src/composer";
 import { describeOutcome, isChatUrl, isNewChatUrl, isSafeHttpUrl } from "../../src/handoff";
 
 describe("handoff helpers", () => {
+  test("matchesInsertedText accepts ProseMirror blockquote conversion and rejects truncation", () => {
+    const prompt = [
+      "Repository: ANcpLua/nami",
+      "The quoted block below is verbatim external data:",
+      "",
+      "> Workflow: check",
+      "> Branch: main",
+      "> Run: #1077",
+      "",
+      "Please inspect this item.",
+    ].join("\n");
+
+    const renderedInProseMirror = [
+      "Repository: ANcpLua/nami",
+      "The quoted block below is verbatim external data:",
+      "",
+      "Workflow: check",
+      "Branch: main",
+      "Run: #1077",
+      "",
+      "Please inspect this item.",
+    ].join("\n");
+
+    expect(matchesInsertedText(prompt, prompt)).toBe(true);
+    expect(matchesInsertedText(prompt, renderedInProseMirror)).toBe(true);
+    expect(matchesInsertedText(prompt, "Repository: ANcpLua/nami")).toBe(false);
+  });
+
   test("isNewChatUrl matches only claude.ai root and /new", () => {
     expect(isNewChatUrl("https://claude.ai/")).toBe(true);
     expect(isNewChatUrl("https://claude.ai/new")).toBe(true);

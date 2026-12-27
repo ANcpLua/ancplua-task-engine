@@ -22,6 +22,7 @@ export const WIDGET_STYLES = `
   :host, .te-shell {
     display: block;
     width: 100%;
+    min-width: 0;
     max-width: 760px;
     margin: 20px auto 0;
     box-sizing: border-box;
@@ -95,6 +96,7 @@ export const WIDGET_STYLES = `
     gap: 10px;
   }
   .te-card {
+    min-width: 0;
     background: #1d1d20;
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 12px;
@@ -273,6 +275,7 @@ export const WIDGET_STYLES = `
     margin-top: 12px;
     font-size: 12px;
     color: #7d7d87;
+    overflow-wrap: anywhere;
   }
 `;
 

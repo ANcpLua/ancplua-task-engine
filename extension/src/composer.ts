@@ -18,6 +18,29 @@ export type ComposerLookup =
 
 const normalize = (value: string): string => value.replace(/\s+/g, " ").trim();
 
+const stripRenderedMarkdownSyntax = (value: string): string =>
+  value
+    .split(/\r?\n/)
+    .map(line =>
+      line
+        .replace(/^\s*(?:>\s*)+/, "")
+        .replace(/^\s{0,3}#{1,6}\s+/, "")
+        .replace(/^\s*[-*+]\s+/, ""),
+    )
+    .join("\n");
+
+/**
+ * Verifies that the composer holds the full prompt, allowing rich-text editors like ProseMirror on
+ * claude.ai that turn pasted Markdown blockquotes (`> ...`) or list/heading prefixes into styled blocks.
+ */
+export function matchesInsertedText(expected: string, actual: string): boolean {
+  const normExpected = normalize(expected);
+  const normActual = normalize(actual);
+  if (normActual === normExpected) return true;
+  const renderedExpected = normalize(stripRenderedMarkdownSyntax(expected));
+  return renderedExpected.length > 0 && normActual === renderedExpected;
+}
+
 // FNV-1a over normalized text: detects if the person kept typing after consent was requested.
 const fingerprintOf = (value: string): string => {
   let hash = 0x811c9dc5;
@@ -129,7 +152,7 @@ export function insertIntoComposer(
   }
 
   const actual = read();
-  return normalize(actual) === normalize(text)
+  return matchesInsertedText(text, actual)
     ? { status: "inserted" }
     : { status: "mismatch", expectedLength: text.length, actualLength: actual.length };
 }
