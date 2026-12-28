@@ -6,7 +6,7 @@
   "description": "Shows up to three open repository suggestions under the claude.ai composer using your local helper.",
   "minimum_chrome_version": "116",
   "permissions": ["sidePanel"],
-  "host_permissions": ["https://claude.ai/*", "http://127.0.0.1/*"],
+  "host_permissions": ["https://claude.ai/*", "http://127.0.0.1:47831/*"],
   "background": { "service_worker": "background.js", "type": "module" },
   "content_scripts": [
     {

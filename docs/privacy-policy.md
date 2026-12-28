@@ -1,21 +1,37 @@
 # Privacy policy: ANcpLua Task Engine browser extension
 
-Effective 2026-12-27.
+Effective 2026-12-28.
 
-The ANcpLua Task Engine extension collects no personal data and sends nothing to external servers.
+The extension handles as little data as it can, only on your device, and sends nothing to its
+developer.
 
-- **What it reads.** Suggestion JSON from your own local helper running on `http://127.0.0.1:47831`.
-  On a new `claude.ai` chat (`/` or `/new`), it locates the composer box to mount up to three
-  suggestion cards below it. When you click **Insert** (inline or from the fallback side panel on
-  `/`, `/new`, `/chat/*`, or `/project/*`), it reads only the composer box to verify whether text is
-  already present and confirm the prompt arrived; it never reads your conversation messages.
-  Clicking **Copy** (or an Insert fallback when no unique composer is found) writes the selected
-  prompt to your clipboard.
-- **What it stores.** Nothing persistent in extension storage; card state lives only in memory while
-  the page or fallback panel is open.
-- **What it sends.** Requests go only to your own local loopback helper (`127.0.0.1`). The extension
-  holds no API keys or tokens, contains no remote code, has no analytics, and never submits a
-  message to Claude on your behalf.
-- **Third parties.** None. No data is sold, shared, or transferred.
+- **Suggestions.** It reads suggestion data from your own local helper on `http://127.0.0.1:47831`.
+  The helper is a separate program you start yourself; it asks GitHub about the repositories you
+  chose through your own signed-in `gh` command line client.
+- **The claude.ai message box.** On a new chat the extension locates the message box to place the
+  cards under it. Only when you click **Insert** does it read the text in that box, to avoid
+  overwriting what you typed and to confirm the prompt arrived. It never reads your conversations.
+- **Your clipboard.** **Copy**, or an Insert that finds no message box or could not confirm the
+  text, writes the selected prompt to your clipboard. The extension never reads the clipboard.
+- **What it stores.** Nothing. Cards live in memory while the page or side panel is open.
+- **What it sends.** Requests go only to your local helper. Insert places the prompt in the
+  claude.ai page, where it is subject to that site's own terms and privacy policy. The extension
+  never submits a message. It has no analytics, no ads, no remote code, no keys and no tokens.
+- **Sharing.** No data is sold, shared or transferred to third parties, used for advertising, used
+  to judge creditworthiness, or read by a human.
+
+## Limited Use
+
+The use of information received by this extension adheres to the
+[Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/policies),
+including the Limited Use requirements.
+
+## Changes
+
+If data handling changes, this page and the store listing change first, and the extension tells you
+before the new handling starts.
+
+This is an independent project, not affiliated with, endorsed by or sponsored by Anthropic, GitHub
+or Google. Their names appear here only to say which services are involved.
 
 Questions: open an issue at https://github.com/ANcpLua/ancplua-task-engine/issues.

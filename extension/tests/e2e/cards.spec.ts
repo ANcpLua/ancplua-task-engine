@@ -107,6 +107,9 @@ test("renders up to three cards directly under the claude.ai composer with Full 
   });
   expect(isRightAfterForm).toBe(true);
 
+  // What Insert reads is disclosed next to the button, before anyone clicks it.
+  await expect(host.locator(".te-footer")).toContainText("Insert reads the claude.ai message box");
+
   const firstCard = host.locator(".te-card").first();
   await expect(firstCard.locator(".te-repo-row")).toContainText("alpha-analyzers");
   await expect(firstCard.locator(".te-meta")).toContainText("Failed CI on main");
@@ -345,6 +348,7 @@ test("unreachable local helper shows error state (never 'Nothing open') and logs
   const host = page.locator("#ancplua-task-engine-root");
   await expect(host.locator('[data-state="error"]')).toBeVisible();
   await expect(host.locator('[data-state="error"]')).toContainText("Could not check repositories");
+  await expect(host.locator(".te-setup-link")).toHaveAttribute("href", /ancplua-task-engine#set-up-the-local-helper$/);
   await expect(host.locator('[data-state="empty"]')).toHaveCount(0);
 });
 

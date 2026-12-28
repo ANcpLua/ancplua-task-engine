@@ -35,14 +35,27 @@ Chrome Web Store checks and uploads):
 5. **Graceful fallback:** if no unique composer is found, `claude.ai` stays untouched and Copy still
    works in the side panel.
 
-## Run locally
+## Set up the local helper
 
-Requires Bun `1.5.0` (`mise.toml`) and an authenticated `gh` CLI (`gh auth status`).
+The extension shows suggestions only while this helper runs on your computer. You need
+[Bun](https://bun.sh) `1.5.0` or newer and the [GitHub CLI](https://cli.github.com).
 
 ```sh
+gh auth login
+git clone https://github.com/ANcpLua/ancplua-task-engine
+cd ancplua-task-engine
 bun install
-TASK_ENGINE_REPOS=owner/repo bun run helper   # omit TASK_ENGINE_REPOS if ~/.local/share/chezmoi/docs/mac/agents.md exists
-TASK_ENGINE_REPOS=owner/repo bun run live     # one-shot CLI view of what the helper sees right now
+TASK_ENGINE_REPOS=your-name/repo-a,your-name/repo-b bun run helper
+```
+
+Leave it running and open `https://claude.ai/new` with the extension installed from the
+[Chrome Web Store](https://chromewebstore.google.com/detail/ancplua-task-engine/dlfpgbenlijfjadhehphgjlhdhjgikpf).
+`TASK_ENGINE_REPOS=... bun run live` prints once what the helper sees. In PowerShell, set the
+variable first: `$env:TASK_ENGINE_REPOS = "your-name/repo-a"`.
+
+## Run the extension from source
+
+```sh
 bun run --filter @ancplua-task-engine/extension build
 ```
 
@@ -87,6 +100,11 @@ Web Store via `.github/workflows/release.yml` (see [docs/release.md](docs/releas
 <!-- store-config:end -->
 
 The table is generated from `store.config.json` (`bunx --bun store-publish readme --write`).
+
+## Trademarks
+
+An independent project, not affiliated with, endorsed by or sponsored by Anthropic, GitHub or Google.
+Their names appear only to say what the extension works with.
 
 ## License
 

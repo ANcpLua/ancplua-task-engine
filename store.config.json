@@ -11,6 +11,7 @@
   "readme": "README.md",
   "lint": {
     "forbidden": [],
+    "brands": ["Anthropic", "GitHub", "OpenAI", "ChatGPT", "Gemini", "Google", "YouTube", "Vimeo"],
     "textFiles": [
       "extension/src/handoff.ts"
     ],

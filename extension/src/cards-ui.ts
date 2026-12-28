@@ -4,6 +4,13 @@ import { describeOutcome, isSafeHttpUrl } from "./handoff";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
+export const SETUP_URL = "https://github.com/ANcpLua/ancplua-task-engine#set-up-the-local-helper";
+
+/** Shown wherever Insert is offered, so the person knows what it reads before they click it. */
+export const DISCLOSURE =
+  "Insert reads the claude.ai message box so it never overwrites your text unasked. "
+  + "The extension stores nothing and sends nothing to its developer.";
+
 export interface CardsWidgetCallbacks {
   readonly onRefresh: () => void;
   readonly onCopy: (card: SuggestionCard) => Promise<void>;
@@ -271,6 +278,11 @@ export const WIDGET_STYLES = `
   .te-state-error .te-btn {
     margin-top: 10px;
   }
+  .te-setup-link {
+    margin-left: 12px;
+    font-size: 12px;
+    color: #b4d0ff;
+  }
   .te-footer {
     margin-top: 12px;
     font-size: 12px;
@@ -299,22 +311,8 @@ function svgIcon(paths: readonly string[], size = 14, className?: string): SVGSV
   return svg;
 }
 
-function repoIcon(): SVGSVGElement {
-  const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("width", "14");
-  svg.setAttribute("height", "14");
-  svg.setAttribute("viewBox", "0 0 16 16");
-  svg.setAttribute("fill", "currentColor");
-  svg.setAttribute("aria-hidden", "true");
-  const path = document.createElementNS(SVG_NS, "path");
-  path.setAttribute(
-    "d",
-    "M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z",
-  );
-  svg.append(path);
-  return svg;
-}
-
+// A neutral folder: the code host's own logo is a trademark and stays out of the product.
+const REPO_PATHS = ["M2 4.5a1 1 0 0 1 1-1h3.2l1.5 1.7H13a1 1 0 0 1 1 1v5.6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1Z"];
 const BRAND_PATHS = ["M2 5.5 8 2.5l6 3-6 3-6-3Z", "M2 8.5 8 11.5l6-3", "M2 11.5 8 14.5l6-3"];
 const REFRESH_PATHS = ["M13.5 8a5.5 5.5 0 1 1-1.35-3.6", "M13.5 2.5v2.75h-2.75"];
 const EXPAND_PATHS = ["M9.5 2.5h4v4", "M6.5 13.5h-4v-4", "M13.5 2.5 9.25 6.75", "M2.5 13.5 6.75 9.25"];
@@ -403,7 +401,14 @@ export function renderSuggestionsWidget(
     retry.textContent = "Try again";
     retry.addEventListener("click", () => callbacks.onRefresh());
 
-    errorBox.append(title, detail, retry);
+    const setup = document.createElement("a");
+    setup.className = "te-setup-link";
+    setup.href = SETUP_URL;
+    setup.target = "_blank";
+    setup.rel = "noopener noreferrer";
+    setup.textContent = "Set up the local helper";
+
+    errorBox.append(title, detail, retry, setup);
     divider.append(errorBox);
   } else if (response.cards.length === 0) {
     const emptyBox = document.createElement("div");
@@ -431,7 +436,7 @@ export function renderSuggestionsWidget(
 
       const repoRow = document.createElement("div");
       repoRow.className = "te-repo-row";
-      repoRow.append(repoIcon());
+      repoRow.append(svgIcon(REPO_PATHS, 14));
       const repoSpan = document.createElement("span");
       repoSpan.textContent = card.repo;
       repoRow.append(repoSpan);
@@ -601,7 +606,7 @@ export function renderSuggestionsWidget(
 
   const footer = document.createElement("div");
   footer.className = "te-footer";
-  footer.textContent = "Powered by your local Task Engine · No provider API";
+  footer.textContent = `${DISCLOSURE} Independent project, not affiliated with the operator of claude.ai.`;
   divider.append(footer);
 
   shell.append(divider);

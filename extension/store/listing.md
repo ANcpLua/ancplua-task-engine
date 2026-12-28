@@ -3,7 +3,8 @@
 The Chrome Web Store has no API for listing text, so this file is the reviewed source pasted into
 the developer dashboard whenever it changes. `store-publish lint` checks description and summary
 sections (plus `extension/manifest.json`, `extension/src/handoff.ts`, `extension/scripts/package.ts`,
-and the store images): no forbidden words, no brand names, no dashes, no emoji, no comma chains.
+and the store images): no forbidden words, none of the brand names in `store.config.json`, no dashes,
+no emoji, no comma chains. The address claude.ai appears only to say where the extension works.
 Claim only what a test covers.
 
 ## Summary
@@ -12,21 +13,25 @@ Shows up to three open repository suggestions under the claude.ai composer using
 
 ## Description
 
-ANcpLua Task Engine reads open items from your own local helper and renders up to three suggestion
-cards directly under the composer on a new claude.ai chat. Each card names the repository, the
-title, the source line and a link with its timestamp, plus actions for Full context, Copy and
-Insert.
+ANcpLua Task Engine shows up to three open items from your own repositories directly under the
+composer on a new claude.ai chat. Each card names the repository and the title, links to its source
+with a timestamp and offers Full context, Copy and Insert.
 
-Items are ranked cleanly: failing workflows on the default branch first, then open issues, then
-grouped analyzer warnings already on disk. Archived repositories, cancelled runs, pull requests
-and dependency dashboards are ignored. If the helper or GitHub cannot be reached, the extension
-shows an error state rather than claiming nothing is open.
+Before you install: the extension needs a small free helper program that runs on your own computer.
+Without it you only see a notice that repositories could not be checked. The setup steps and the
+full source code are on the project page linked as the website of this item.
 
-Insert puts the full quoted prompt into the composer and confirms the text arrived complete. If
-the composer already has text, the extension asks before replacing it and never sends a message on
-your behalf. If the page layout changes and no unique composer is found, claude.ai is left
-untouched and Copy remains available from the fallback side panel.
+Failing workflows on the default branch come first, then open issues, then analyzer warnings that
+are already on your disk. If the helper cannot be reached, the extension says so rather than
+claiming nothing is open.
 
-All external repository text is rendered strictly as plain text and framed as quoted data inside
-the prompt. The extension holds no API keys, reads no chats and only talks to your own local
-helper on loopback.
+Insert puts the full prompt into the message box and checks that it arrived complete. To do that it
+reads the text in that box when you click. If you already typed something, it asks before replacing
+it. It never sends a message for you. If no single message box is found, the page is left untouched
+and Copy still works from the side panel.
+
+Privacy: the extension does not read your conversations, stores nothing and sends nothing to its
+developer. It talks only to the helper on your own computer. No analytics and no ads.
+
+This is an independent open source project. It is not affiliated with, endorsed by or sponsored by
+the operator of claude.ai.
