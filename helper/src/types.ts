@@ -20,6 +20,8 @@ export type SuggestionsResponse =
       readonly repoCount: number;
       readonly totalCandidates: number;
       readonly cards: readonly SuggestionCard[];
+      /** The cards behind the first ones, best first, so a removed card can be replaced without a request. */
+      readonly next?: readonly SuggestionCard[];
     }
   | {
       readonly status: "error";

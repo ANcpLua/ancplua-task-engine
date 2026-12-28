@@ -217,6 +217,30 @@ describe("real-life suggestion rules", () => {
     ]);
   });
 
+  test("sends the cards behind the first three along, best first", async () => {
+    const issues = Array.from({ length: 40 }, (_, i) => ({
+      number: i + 1,
+      title: `Open question ${i + 1}`,
+      body: "",
+      state: "open",
+      htmlUrl: `https://github.com/acme/alpha/issues/${i + 1}`,
+      updatedAt: new Date(Date.UTC(2026, 11, 27, 12, 0) - i * 60_000).toISOString(),
+      authorLogin: "maintainer",
+      isPullRequest: false,
+      labels: [],
+    }));
+    const response = await collectSuggestions({
+      loadRepos: () => ["acme/alpha"],
+      fetchRepo: async () => ({ repo: repo("alpha"), runs: [], issues }),
+      scanSarif: () => [],
+    });
+    if (response.status !== "ok") throw new Error(response.reason);
+    expect(response.cards.map(card => card.title)).toEqual(["Open question 1", "Open question 2", "Open question 3"]);
+    expect(response.next?.[0]?.title).toBe("Open question 4");
+    expect(response.next?.length).toBe(27);
+    expect(response.totalCandidates).toBe(40);
+  });
+
   test("loopback server returns HTTP 503 on error and does not cache errors", async () => {
     let calls = 0;
     const server = startHelperServer({

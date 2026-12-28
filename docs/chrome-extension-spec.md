@@ -12,6 +12,8 @@ locates the unique composer container and mounts a single Shadow DOM host
 - Header: `Repository suggestions` and a Refresh button (`?refresh=1`).
 - Each card: repository name, title (`textContent`), provenance line with observed timestamp and
   clickable external source link, and actions **Full context**, **Copy**, and **Insert**.
+- **Remove** (✕) on every card: the next card moves up at once, **Undo** brings the last one back. Removed
+  cards are remembered in memory while the tab is open, also across chats and Refresh, and never stored.
 - Footer: what Insert reads, and that the project is independent (`DISCLOSURE` in `cards-ui.ts`).
 
 On non-new-chat routes (`/chat/*`, `/project/*`, `/settings/*`), the inline host is removed. A
@@ -34,7 +36,9 @@ unless `?refresh=1` is passed), keeping all GitHub credentials inside the local 
    results remain intact.
 
 Candidates are ordered deterministically (category → newest `observedAt` → case count → repo → id)
-and sliced to at most 3 cards. Repo-list loading failures, GitHub fetch/rate-limit errors, or an
+into the first 3 (`cards`) and up to 27 behind them (`next`), so a removed card is replaced without a
+request. The content script loads them once on any `claude.ai` page, and again when a new chat opens after
+more than five minutes. Repo-list loading failures, GitHub fetch/rate-limit errors, or an
 unreachable helper return `status: "error"` (HTTP 503 when served by the helper) and render
 *"Could not check repositories"*, distinct from *"Nothing open right now"*.
 

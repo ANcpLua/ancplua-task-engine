@@ -10,6 +10,9 @@ import {
 import { scanLocalSarifFiles } from "./sarif";
 import type { Candidate, RawAnalyzerFinding, SuggestionsResponse } from "./types";
 
+/** Enough to click through, and small enough to send every time. */
+const MAX_NEXT_CARDS = 27;
+
 export interface CollectDeps {
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly loadRepos?: () => readonly string[] | Promise<readonly string[]>;
@@ -88,7 +91,8 @@ export async function collectDetailed(deps: CollectDeps = {}): Promise<DetailedC
       allCandidates.push(...extractAnalyzerCandidates(snapshot.repo, findings));
     }
 
-    const cards = selectTopCards(allCandidates, deps.limit ?? 3);
+    const limit = deps.limit ?? 3;
+    const ranked = selectTopCards(allCandidates, limit + MAX_NEXT_CARDS);
     const activeCount = snapshots.filter(s => !s.repo.archived).length;
     return {
       response: {
@@ -96,7 +100,8 @@ export async function collectDetailed(deps: CollectDeps = {}): Promise<DetailedC
         checkedAt,
         repoCount: activeCount,
         totalCandidates: allCandidates.length,
-        cards,
+        cards: ranked.slice(0, limit),
+        next: ranked.slice(limit),
       },
       allCandidates,
       reposChecked: repos,

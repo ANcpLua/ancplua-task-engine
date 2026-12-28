@@ -511,3 +511,114 @@ test("light mode: every text stays readable, also after switching while the page
   await page.mouse.move(0, 0);
   await expect(async () => expect(await unreadable(page)).toEqual([])).toPass({ timeout: 2000 });
 });
+
+/** Three visible cards and two behind them, like a current helper sends. */
+function fiveCardsResponse(): SuggestionsResponse {
+  const issues = extractOpenIssues(
+    sampleRepo("delta-docs"),
+    [1, 2, 3, 4, 5].map(number => ({
+      number,
+      title: `Open question ${number}`,
+      body: "Sample text.",
+      state: "open",
+      htmlUrl: `https://github.com/acme/delta-docs/issues/${number}`,
+      updatedAt: `2026-12-27T11:0${9 - number}:00Z`,
+      authorLogin: "maintainer",
+      isPullRequest: false,
+      labels: [],
+    })),
+  );
+  const ranked = selectTopCards(issues, 5);
+  return { status: "ok", checkedAt: "2026-12-27T11:30:00Z", repoCount: 1, totalCandidates: 5, cards: ranked.slice(0, 3), next: ranked.slice(3) };
+}
+
+test("Remove: the next card moves up at once without a request, focus stays in the list, Undo brings it back", async () => {
+  session.helper = { mode: "json", status: 200, body: fiveCardsResponse() };
+  const page = await session.claude("/new");
+  const host = page.locator("#ancplua-task-engine-root");
+  const titles = host.locator(".te-title");
+  await expect(titles).toHaveText(["Open question 1", "Open question 2", "Open question 3"]);
+  const requests = session.helperRequests.length;
+
+  await host.getByRole("button", { name: "Remove delta-docs: Open question 2" }).press("Enter");
+  await expect(titles).toHaveText(["Open question 1", "Open question 3", "Open question 4"]);
+  await expect(host.getByRole("button", { name: "Remove delta-docs: Open question 3" })).toBeFocused();
+  await expect(host.getByRole("status").filter({ hasText: "Card removed. 3 shown." })).toHaveCount(1);
+  expect(session.helperRequests.length).toBe(requests);
+
+  await host.getByRole("button", { name: "Undo" }).click();
+  await expect(titles).toHaveText(["Open question 1", "Open question 2", "Open question 3"]);
+  await expect(host.getByRole("button", { name: "Undo" })).toHaveCount(0);
+  expect(await sent(page)).toEqual([]);
+});
+
+test("Remove is remembered through Refresh and chat changes, and forgotten after a page reload", async () => {
+  session.helper = { mode: "json", status: 200, body: fiveCardsResponse() };
+  const page = await session.claude("/new");
+  const host = page.locator("#ancplua-task-engine-root");
+  const titles = host.locator(".te-title");
+  await expect(titles).toHaveCount(3);
+  await host.getByRole("button", { name: "Remove delta-docs: Open question 1" }).click();
+  const without = ["Open question 2", "Open question 3", "Open question 4"];
+  await expect(titles).toHaveText(without);
+
+  const requests = session.helperRequests.length;
+  await host.getByRole("button", { name: "Refresh repository suggestions" }).click();
+  await expect.poll(() => session.helperRequests.length).toBe(requests + 1);
+  await expect(titles).toHaveText(without);
+
+  await page.evaluate(() => {
+    history.pushState({}, "", "/chat/123");
+    document.body.append(document.createElement("i"));
+  });
+  await expect(host).toHaveCount(0);
+  await page.evaluate(() => {
+    history.pushState({}, "", "/new");
+    document.body.append(document.createElement("i"));
+  });
+  await expect(titles).toHaveText(without);
+
+  await page.reload();
+  await expect(titles).toHaveText(["Open question 1", "Open question 2", "Open question 3"]);
+});
+
+test("All cards removed says so and offers them again, also with an older helper that sends only three", async () => {
+  session.helper = { mode: "json", status: 200, body: sampleThreeCardsResponse() };
+  const page = await session.claude("/new");
+  const host = page.locator("#ancplua-task-engine-root");
+  for (const left of [2, 1, 0]) {
+    await host.locator('[data-action="remove"]').first().click();
+    await expect(host.locator(".te-card")).toHaveCount(left);
+  }
+  await expect(host.locator('[data-state="cleared"]')).toContainText("You removed them all");
+  await expect(host.locator('[data-state="empty"]')).toHaveCount(0);
+  await expect(host.getByRole("button", { name: "Show them again" })).toBeFocused();
+  await page.addStyleTag({ content: "html, body { background: #faf9f5 !important } #composer { color: #1a1a1a !important }" });
+  await page.evaluate(() => document.documentElement.setAttribute("data-mode", "light"));
+  await expect(host).toHaveAttribute("data-theme", "light");
+  await page.mouse.move(0, 0);
+  await expect(async () => expect(await unreadable(page)).toEqual([])).toPass({ timeout: 2000 });
+  await host.getByRole("button", { name: "Show them again" }).click();
+  await expect(host.locator(".te-card")).toHaveCount(3);
+});
+
+test("Cards are loaded once on any claude.ai page, so a new chat shows them without another request", async () => {
+  session.helper = { mode: "json", status: 200, body: fiveCardsResponse() };
+  const page = await session.claude("/chat/123");
+  const host = page.locator("#ancplua-task-engine-root");
+  await expect.poll(() => session.helperRequests.length).toBe(1);
+  await expect(host).toHaveCount(0);
+  await page.evaluate(() => {
+    history.pushState({}, "", "/new");
+    document.body.append(document.createElement("i"));
+  });
+  await expect(host.locator(".te-card")).toHaveCount(3);
+  expect(session.helperRequests.length).toBe(1);
+});
+
+test("Remove works in the side panel too", async () => {
+  session.helper = { mode: "json", status: 200, body: fiveCardsResponse() };
+  const panel = await session.panel();
+  await panel.getByRole("button", { name: "Remove delta-docs: Open question 1" }).click();
+  await expect(panel.locator(".te-title")).toHaveText(["Open question 2", "Open question 3", "Open question 4"]);
+});

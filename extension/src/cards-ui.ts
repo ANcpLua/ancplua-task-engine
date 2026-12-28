@@ -24,6 +24,31 @@ export interface CardsWidgetState {
   readonly expandedIds: Set<string>;
   pendingConsent: { readonly cardId: string; readonly fingerprint: string } | null;
   readonly cardNotices: Map<string, { readonly text: string; readonly isError?: boolean }>;
+  /** Cards the person removed. Kept in memory only, so they may come back after the page is reloaded. */
+  readonly removedIds: Set<string>;
+  /** The card removed last, while Undo is offered. */
+  lastRemovedId: string | null;
+}
+
+export function createWidgetState(): CardsWidgetState {
+  return {
+    loading: false,
+    response: null,
+    expandedIds: new Set(),
+    pendingConsent: null,
+    cardNotices: new Map(),
+    removedIds: new Set(),
+    lastRemovedId: null,
+  };
+}
+
+const VISIBLE_CARDS = 3;
+
+function visibleCards(state: CardsWidgetState): readonly SuggestionCard[] {
+  if (state.response?.status !== "ok") return [];
+  return [...state.response.cards, ...(state.response.next ?? [])]
+    .filter(card => !state.removedIds.has(card.id))
+    .slice(0, VISIBLE_CARDS);
 }
 
 export const WIDGET_STYLES = `
@@ -125,6 +150,43 @@ export const WIDGET_STYLES = `
   .te-repo-row svg {
     flex-shrink: 0;
     color: #8b8b96;
+  }
+  .te-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    margin: -8px -8px -8px auto;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: #9b9ba5;
+    cursor: pointer;
+    padding: 0;
+  }
+  .te-remove svg {
+    color: inherit;
+  }
+  .te-remove:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #f3f3f6;
+  }
+  .te-removed {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    font-size: 12.5px;
+    color: #9b9ba5;
+  }
+  .te-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .te-title {
     margin: 0 0 5px;
@@ -293,7 +355,10 @@ export const WIDGET_STYLES = `
   :host([data-theme="light"]) .te-divider { border-top-color: rgba(0, 0, 0, 0.12); }
   :host([data-theme="light"]) .te-brand strong,
   :host([data-theme="light"]) .te-title { color: #18181b; }
-  :host([data-theme="light"]) .te-refresh { color: #52525b; }
+  :host([data-theme="light"]) .te-refresh,
+  :host([data-theme="light"]) .te-remove { color: #52525b; }
+  :host([data-theme="light"]) .te-removed { color: #5b5b64; }
+  :host([data-theme="light"]) .te-remove:hover,
   :host([data-theme="light"]) .te-refresh:hover { background: rgba(0, 0, 0, 0.06); color: #18181b; }
   :host([data-theme="light"]) .te-card { background: #ffffff; border-color: rgba(0, 0, 0, 0.12); }
   :host([data-theme="light"]) .te-card:hover { background: #fafafa; border-color: rgba(0, 0, 0, 0.22); }
@@ -345,6 +410,7 @@ const REPO_PATHS = ["M2 4.5a1 1 0 0 1 1-1h3.2l1.5 1.7H13a1 1 0 0 1 1 1v5.6a1 1 0
 const REFRESH_PATHS = ["M13.5 8a5.5 5.5 0 1 1-1.35-3.6", "M13.5 2.5v2.75h-2.75"];
 const EXPAND_PATHS = ["M9.5 2.5h4v4", "M6.5 13.5h-4v-4", "M13.5 2.5 9.25 6.75", "M2.5 13.5 6.75 9.25"];
 const COPY_PATHS = ["M5.5 5.5h7v8h-7z", "M3.5 10.5h-1v-8h7v1"];
+const REMOVE_PATHS = ["M4 4l8 8", "M12 4l-8 8"];
 const INSERT_PATHS = ["M3 4v4.5a2 2 0 0 0 2 2h8", "M10.5 8 13 10.5 10.5 13"];
 
 /** The toolbar icon, the same drawing as store/art/icon-16.svg. */
@@ -388,7 +454,7 @@ export function renderSuggestionsWidget(
   callbacks: CardsWidgetCallbacks,
   rerender: () => void,
 ): void {
-  container.replaceChildren();
+  const focusKey = focusedKey(container);
 
   const shell = document.createElement("section");
   shell.className = "te-shell";
@@ -412,6 +478,7 @@ export function renderSuggestionsWidget(
   refreshBtn.className = state.loading ? "te-refresh te-spinning" : "te-refresh";
   refreshBtn.setAttribute("aria-label", "Refresh repository suggestions");
   refreshBtn.title = "Refresh";
+  refreshBtn.dataset.focusKey = "refresh";
   refreshBtn.disabled = state.loading;
   refreshBtn.append(svgIcon(REFRESH_PATHS, 15));
   refreshBtn.addEventListener("click", () => callbacks.onRefresh());
@@ -420,6 +487,7 @@ export function renderSuggestionsWidget(
   divider.append(header);
 
   const { response } = state;
+  const cards = visibleCards(state);
   if (state.loading && !response) {
     const loadingBox = document.createElement("div");
     loadingBox.className = "te-state te-state-loading";
@@ -462,6 +530,28 @@ export function renderSuggestionsWidget(
 
     errorBox.append(title, detail, retry, setup);
     divider.append(errorBox);
+  } else if (cards.length === 0 && state.removedIds.size > 0 && response.cards.length > 0) {
+    const clearedBox = document.createElement("div");
+    clearedBox.className = "te-state te-state-empty";
+    clearedBox.dataset.state = "cleared";
+
+    const title = document.createElement("div");
+    title.textContent = "No more cards. You removed them all.";
+
+    const showAgain = document.createElement("button");
+    showAgain.type = "button";
+    showAgain.className = "te-btn te-show-again";
+    showAgain.dataset.focusKey = "show-again";
+    showAgain.textContent = "Show them again";
+    showAgain.addEventListener("click", () => {
+      state.removedIds.clear();
+      state.lastRemovedId = null;
+      rerender();
+      focusCard(container, 0);
+    });
+
+    clearedBox.append(title, showAgain);
+    divider.append(clearedBox);
   } else if (response.cards.length === 0) {
     const emptyBox = document.createElement("div");
     emptyBox.className = "te-state te-state-empty";
@@ -481,7 +571,7 @@ export function renderSuggestionsWidget(
     list.className = "te-list";
     list.dataset.state = "cards";
 
-    for (const card of response.cards) {
+    for (const [index, card] of cards.entries()) {
       const article = document.createElement("article");
       article.className = "te-card";
       article.dataset.cardId = card.id;
@@ -491,7 +581,24 @@ export function renderSuggestionsWidget(
       repoRow.append(svgIcon(REPO_PATHS, 14));
       const repoSpan = document.createElement("span");
       repoSpan.textContent = card.repo;
-      repoRow.append(repoSpan);
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "te-remove";
+      removeBtn.dataset.action = "remove";
+      removeBtn.dataset.focusKey = `${card.id} remove`;
+      removeBtn.setAttribute("aria-label", `Remove ${card.repo}: ${card.title}`);
+      removeBtn.title = "Remove";
+      removeBtn.append(svgIcon(REMOVE_PATHS, 14));
+      removeBtn.addEventListener("click", () => {
+        state.removedIds.add(card.id);
+        state.lastRemovedId = card.id;
+        state.cardNotices.delete(card.id);
+        if (state.pendingConsent?.cardId === card.id) state.pendingConsent = null;
+        rerender();
+        focusCard(container, index);
+      });
+      repoRow.append(repoSpan, removeBtn);
 
       const titleEl = document.createElement("h3");
       titleEl.className = "te-title";
@@ -523,6 +630,7 @@ export function renderSuggestionsWidget(
       contextBtn.type = "button";
       contextBtn.className = "te-action";
       contextBtn.dataset.action = "context";
+      contextBtn.dataset.focusKey = `${card.id} context`;
       contextBtn.setAttribute("aria-expanded", String(isExpanded));
       contextBtn.append(svgIcon(EXPAND_PATHS, 13));
       const contextLabel = document.createElement("span");
@@ -538,6 +646,7 @@ export function renderSuggestionsWidget(
       copyBtn.type = "button";
       copyBtn.className = "te-action";
       copyBtn.dataset.action = "copy";
+      copyBtn.dataset.focusKey = `${card.id} copy`;
       copyBtn.append(svgIcon(COPY_PATHS, 13));
       const copyLabel = document.createElement("span");
       copyLabel.textContent = "Copy";
@@ -559,6 +668,7 @@ export function renderSuggestionsWidget(
       insertBtn.type = "button";
       insertBtn.className = "te-action";
       insertBtn.dataset.action = "insert";
+      insertBtn.dataset.focusKey = `${card.id} insert`;
       insertBtn.append(svgIcon(INSERT_PATHS, 13));
       const insertLabel = document.createElement("span");
       insertLabel.textContent = "Insert";
@@ -656,11 +766,64 @@ export function renderSuggestionsWidget(
     divider.append(list);
   }
 
+  if (state.lastRemovedId !== null) {
+    const removedId = state.lastRemovedId;
+    const removedRow = document.createElement("div");
+    removedRow.className = "te-removed";
+    const removedText = document.createElement("span");
+    removedText.textContent = "Card removed.";
+    const undoBtn = document.createElement("button");
+    undoBtn.type = "button";
+    undoBtn.className = "te-action";
+    undoBtn.dataset.action = "undo-remove";
+    undoBtn.dataset.focusKey = "undo-remove";
+    undoBtn.textContent = "Undo";
+    undoBtn.addEventListener("click", () => {
+      state.removedIds.delete(removedId);
+      state.lastRemovedId = null;
+      rerender();
+      focusCard(container, Math.max(0, visibleCards(state).findIndex(card => card.id === removedId)));
+    });
+    removedRow.append(removedText, undoBtn);
+    divider.append(removedRow);
+  }
+
   const footer = document.createElement("div");
   footer.className = "te-footer";
   footer.textContent = `${DISCLOSURE} Independent project, not made by claude.ai.`;
   divider.append(footer);
 
   shell.append(divider);
-  container.append(shell);
+
+  // Screen readers announce a change only in an element that was there before, so this one stays.
+  let live = container.querySelector<HTMLElement>(":scope > .te-live");
+  if (!live) {
+    live = document.createElement("div");
+    live.className = "te-live te-visually-hidden";
+    live.setAttribute("role", "status");
+    container.replaceChildren(live);
+  }
+  for (const old of container.querySelectorAll(":scope > .te-shell")) old.remove();
+  container.prepend(shell);
+  const announcement = state.lastRemovedId === null ? "" : `Card removed. ${cards.length} shown.`;
+  if (live.textContent !== announcement) live.textContent = announcement;
+
+  if (focusKey) findByFocusKey(container, focusKey)?.focus({ preventScroll: true });
+}
+
+/** Drawing again replaces every button, so the one with the keyboard focus is remembered by name. */
+function focusedKey(container: HTMLElement): string | null {
+  const active = (container.getRootNode() as Document | ShadowRoot).activeElement;
+  return active instanceof HTMLElement && container.contains(active) ? (active.dataset.focusKey ?? null) : null;
+}
+
+function findByFocusKey(container: HTMLElement, key: string): HTMLElement | null {
+  return Array.from(container.querySelectorAll<HTMLElement>("[data-focus-key]")).find(el => el.dataset.focusKey === key) ?? null;
+}
+
+/** After a removal the focus goes to the card that moved up, or to the last button that is left. */
+function focusCard(container: HTMLElement, index: number): void {
+  const buttons = container.querySelectorAll<HTMLElement>(".te-remove");
+  const target = buttons[Math.min(index, buttons.length - 1)] ?? findByFocusKey(container, "show-again");
+  target?.focus({ preventScroll: true });
 }

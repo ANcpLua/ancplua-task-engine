@@ -1,6 +1,6 @@
 {
   "name": "@ancplua-task-engine/extension",
-  "version": "0.3.6",
+  "version": "0.4.0",
   "private": true,
   "description": "Chrome extension showing up to three open repository suggestions directly under the claude.ai composer.",
   "license": "SEE LICENSE IN ../LICENSE",

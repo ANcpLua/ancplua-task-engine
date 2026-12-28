@@ -1,5 +1,5 @@
 import type { SuggestionCard, SuggestionsResponse } from "../../helper/src/types";
-import { renderSuggestionsWidget, WIDGET_STYLES, type CardsWidgetState } from "./cards-ui";
+import { createWidgetState, renderSuggestionsWidget, WIDGET_STYLES } from "./cards-ui";
 import type { InsertResult } from "./composer";
 import { CLAUDE_NEW_CHAT, copyText, isChatUrl, type InsertOutcome } from "./handoff";
 
@@ -12,13 +12,7 @@ document.head.append(style);
 const root = document.getElementById("root")!;
 const openBtn = document.getElementById("open-claude")!;
 
-const state: CardsWidgetState = {
-  loading: false,
-  response: null,
-  expandedIds: new Set<string>(),
-  pendingConsent: null,
-  cardNotices: new Map(),
-};
+const state = createWidgetState();
 
 function render(): void {
   renderSuggestionsWidget(
