@@ -45,10 +45,14 @@ https://github.com/ANcpLua/ancplua-task-engine/blob/main/docs/privacy-policy.md
 
 ## Test instructions
 
-1. Install Bun and the `gh` command line client, sign in with `gh auth login`, clone the project page's repository and
-   run `bun install`.
-2. Run `TASK_ENGINE_REPOS=cli/cli bun run helper`. It listens on 127.0.0.1:47831. Any public repository
-   with open issues works in place of `cli/cli`.
-3. Sign in to claude.ai and open https://claude.ai/new. The cards appear under the message box. Without the helper the extension shows "Could not check
-   repositories" with a link to the setup steps.
-4. Click Insert on a card. The prompt appears in the message box and nothing is sent.
+Kept under 500 characters.
+
+```text
+The extension needs its free local helper.
+1. Install Bun and the gh CLI, run: gh auth login
+2. git clone https://github.com/ANcpLua/ancplua-task-engine, then in that folder: bun install
+3. TASK_ENGINE_REPOS=cli/cli bun run helper
+4. Sign in to claude.ai, open https://claude.ai/new. Cards appear under the message box.
+5. Click Insert. The prompt appears in the box, nothing is sent.
+Without the helper you see "Could not check repositories" and a setup link.
+```
