@@ -11,7 +11,9 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const art = (name: string): string => readFileSync(join(root, "store/art", name), "utf8");
 
 const renders: { svg: string; out: string; width: number; height: number }[] = [
-  ...[16, 32, 48, 128].map(size => ({ svg: art("icon.svg"), out: `public/icons/icon-${size}.png`, width: size, height: size })),
+  // 16 pixels has its own drawing on whole pixels, the big one would blur.
+  { svg: art("icon-16.svg"), out: "public/icons/icon-16.png", width: 16, height: 16 },
+  ...[32, 48, 128].map(size => ({ svg: art("icon.svg"), out: `public/icons/icon-${size}.png`, width: size, height: size })),
   { svg: art("icon.svg"), out: "store/images/icon-128.png", width: 128, height: 128 },
   { svg: art("promo-440x280.svg"), out: "store/images/promo-440x280.png", width: 440, height: 280 },
 ];
