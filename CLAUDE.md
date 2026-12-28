@@ -61,5 +61,9 @@ CI puts a failing `node` shim first on `PATH` (`.github/workflows/ci.yml`, `.git
 ## Live `claude.ai` check
 
 Automated tests use local claude-shaped fixtures (`extension/tests/e2e/fixtures/`). Any change to
-composer discovery or anchor placement (`extension/src/composer.ts`, `extension/src/content.ts`) is
+composer discovery, anchor placement or Insert (`extension/src/composer.ts`, `extension/src/content.ts`) is
 labelled *"unverified on real claude.ai"* until loaded unpacked in Chrome against `https://claude.ai/new`.
+
+A red Insert notice on 2026-12-27 was fixed from a screenshot and passed every fixture, but its other
+cause, the page drawing pasted text only after the event, stayed until it was measured on the real page
+a day later. So call a bug seen on `claude.ai` fixed only after repeating the same click there.
