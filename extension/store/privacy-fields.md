@@ -5,18 +5,18 @@ whenever permissions or data handling change.
 
 ## Single purpose
 
-Display up to three open repository suggestions from the user's own local helper directly below
-the claude.ai new-chat composer and place a selected prompt in that composer on user action.
+Shows up to three open repository suggestions from your own local helper under the claude.ai message
+box and inserts the chosen prompt when you click Insert.
 
 ## Permission justifications
 
-- **sidePanel**: provides the fallback suggestion list so Copy and Full context keep working if
-  claude.ai changes its page structure and inline placement is skipped.
-- **Host permission https://claude.ai/\***: mounts the suggestion cards beneath the new-chat
-  composer and, only when the user clicks Insert, reads that message box and places the prompt in
-  it. Never reads conversations and never submits messages.
-- **Host permission http://127.0.0.1:47831/\***: lets the background service worker read suggestion
-  JSON from the user's own local helper on this one port, without storing any token in the extension.
+- **sidePanel**: shows the same cards in a side panel when they cannot be placed on the page.
+- **Host permissions** (one field for both):
+  https://claude.ai/\*: shows the cards under the message box of a new chat. After a click on Insert it
+  reads that box and puts the chosen prompt in it. http://127.0.0.1:47831/\*: reads the suggestions
+  from the local helper that runs on the same computer. No other host is contacted.
+
+The fields for storage and scripting disappear with the 0.2 package, which no longer asks for them.
 
 ## Remote code
 

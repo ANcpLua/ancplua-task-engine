@@ -1,6 +1,6 @@
 import type { SuggestionCard, SuggestionsResponse } from "../../helper/src/types";
 import { renderSuggestionsWidget, WIDGET_STYLES, type CardsWidgetState } from "./cards-ui";
-import { findComposerAnchor, findUniqueComposer, insertIntoComposer } from "./composer";
+import { findComposerAnchor, findUniqueComposer, insertIntoComposer, isOverlayOpen } from "./composer";
 import { copyText, isNewChatUrl, type InsertOutcome } from "./handoff";
 
 const ROOT_ID = "ancplua-task-engine-root";
@@ -116,6 +116,8 @@ function syncMount(): void {
 
   const found = findUniqueComposer(document);
   if (found.status !== "found") {
+    // Behind an open window such as search the composer is only hidden: leave the cards where they are.
+    if (mountContainer?.isConnected && isOverlayOpen(document)) return;
     // Placement failed: leave claude.ai untouched; fallback side panel still provides Copy.
     removeAllHosts();
     return;

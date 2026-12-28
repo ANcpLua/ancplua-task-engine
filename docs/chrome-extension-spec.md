@@ -12,7 +12,7 @@ locates the unique composer container and mounts a single Shadow DOM host
 - Header: `ANCPLUA · Repository suggestions` and a Refresh button (`?refresh=1`).
 - Each card: repository name, title (`textContent`), provenance line with observed timestamp and
   clickable external source link, and actions **Full context**, **Copy**, and **Insert**.
-- Footer: `Powered by your local Task Engine · No provider API`.
+- Footer: what Insert reads, and that the project is independent (`DISCLOSURE` in `cards-ui.ts`).
 
 On non-new-chat routes (`/chat/*`, `/project/*`, `/settings/*`), the inline host is removed. A
 `MutationObserver` re-mounts the single host if `claude.ai` redraws its DOM, never creating
@@ -45,6 +45,8 @@ unreachable helper return `status: "error"` (HTTP 503 when served by the helper)
   for existing text, requests explicit inline consent bound to an FNV-1a fingerprint if non-empty,
   inserts via native setter or synthetic paste (`insertText` fallback), and verifies normalized
   readback. Never presses Enter, clicks Send, or submits a form.
+- **Windows over the page:** text fields in dialogs, popovers and search are never the composer. While
+  such a window is open, mounted cards stay under the composer.
 - **Placement fallback:** if 0 or >1 composers are found, nothing is injected into `claude.ai`, and
   the toolbar side panel displays the same cards so **Copy** and **Full context** keep working.
 
@@ -54,6 +56,6 @@ unreachable helper return `status: "error"` (HTTP 503 when served by the helper)
 | --- | --- |
 | `sidePanel` | Fallback panel when inline placement is unavailable or clicked from another tab |
 | Host `https://claude.ai/*` | Mount inline cards on new chats and run safe Insert into the composer |
-| Host `http://127.0.0.1/*` | Background worker fetches suggestion JSON from the local loopback helper |
+| Host `http://127.0.0.1:47831/*` | Background worker fetches suggestion JSON from the local loopback helper |
 
 No `storage`, no `scripting`, no `tabs`, no remote code, no analytics.

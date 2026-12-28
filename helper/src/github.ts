@@ -46,6 +46,7 @@ interface RawRepoResponse {
   readonly name: string;
   readonly default_branch?: string;
   readonly archived?: boolean;
+  readonly has_issues?: boolean;
   readonly html_url: string;
 }
 
@@ -96,9 +97,12 @@ export async function fetchRepoSnapshotWithGh(repoFullName: string): Promise<Rep
   const branchParam = encodeURIComponent(repo.defaultBranch);
   const [rawRuns, rawIssues] = await Promise.all([
     runGhApi<RawRunsResponse>(`repos/${repoFullName}/actions/runs?branch=${branchParam}&per_page=30`),
-    runGhApi<readonly RawIssueResponse[]>(
-      `repos/${repoFullName}/issues?state=open&sort=updated&direction=desc&per_page=30`,
-    ),
+    // GitHub answers this with an error when a repository has issues turned off.
+    rawRepo.has_issues === false
+      ? []
+      : runGhApi<readonly RawIssueResponse[]>(
+          `repos/${repoFullName}/issues?state=open&sort=updated&direction=desc&per_page=30`,
+        ),
   ]);
 
   const runs: GitHubWorkflowRun[] = (rawRuns.workflow_runs ?? []).map(run => ({

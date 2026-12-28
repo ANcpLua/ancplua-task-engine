@@ -109,6 +109,12 @@ describe("real-life suggestion rules", () => {
     expect(extractOpenIssues(r, issues)).toEqual([]);
   });
 
+  test("a long issue says that it was shortened, a short one does not", () => {
+    const quotes = (body: string) => extractOpenIssues(repo("alpha"), [issue({ body })])[0]!.quoteLines.join("\n");
+    expect(quotes("x".repeat(900))).toContain("[Shortened.");
+    expect(quotes("one line")).not.toContain("[Shortened.");
+  });
+
   test("5. archived repo still has open issues, failing CI, and SARIF -> no card", () => {
     const r = repo("retired", { archived: true });
     const findings: RawAnalyzerFinding[] = [

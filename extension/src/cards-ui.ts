@@ -8,8 +8,7 @@ export const SETUP_URL = "https://github.com/ANcpLua/ancplua-task-engine#set-up-
 
 /** Shown wherever Insert is offered, so the person knows what it reads before they click it. */
 export const DISCLOSURE =
-  "Insert reads the claude.ai message box so it never overwrites your text unasked. "
-  + "The extension stores nothing and sends nothing to its developer.";
+  "Insert reads the claude.ai message box so it does not overwrite your text. Nothing is stored.";
 
 export interface CardsWidgetCallbacks {
   readonly onRefresh: () => void;
@@ -606,7 +605,7 @@ export function renderSuggestionsWidget(
 
   const footer = document.createElement("div");
   footer.className = "te-footer";
-  footer.textContent = `${DISCLOSURE} Independent project, not affiliated with the operator of claude.ai.`;
+  footer.textContent = `${DISCLOSURE} Independent project, not made by claude.ai.`;
   divider.append(footer);
 
   shell.append(divider);

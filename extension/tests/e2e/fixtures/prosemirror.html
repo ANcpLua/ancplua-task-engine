@@ -92,6 +92,26 @@
       });
     };
     window.wireComposer();
+    // Shaped like the search window: it opens over the page, takes the focus and hides the page behind it.
+    window.openSearch = () => {
+      document.getElementById("app-main").setAttribute("aria-hidden", "true");
+      const dialog = document.createElement("div");
+      dialog.id = "search";
+      dialog.setAttribute("role", "dialog");
+      dialog.style.cssText = "position:fixed;inset:80px;background:#26262a";
+      const field = document.createElement("textarea");
+      field.placeholder = "Search";
+      field.rows = 1;
+      const results = document.createElement("ul");
+      results.innerHTML = "<li>First example chat</li><li>Second example chat</li>";
+      dialog.append(field, results);
+      document.body.append(dialog);
+      field.focus();
+    };
+    window.closeSearch = () => {
+      document.getElementById("search").remove();
+      document.getElementById("app-main").removeAttribute("aria-hidden");
+    };
   </script>
 </body>
 </html>

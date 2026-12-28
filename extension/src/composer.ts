@@ -57,6 +57,14 @@ const isVisible = (element: HTMLElement): boolean => {
   return box.width > 0 && box.height > 0 && style.visibility !== "hidden" && style.display !== "none";
 };
 
+// Text fields inside these are search or settings fields that open over the page, never the composer.
+const OVERLAY = "dialog, [role='dialog'], [role='alertdialog'], [aria-modal='true'], [popover]";
+const SEARCH_FIELD = "[role='search'], [role='searchbox'], [role='combobox']";
+
+/** While a window lies over the page, its composer is hidden from assistive technology but still there. */
+export const isOverlayOpen = (doc: Document = document): boolean =>
+  Array.from(doc.querySelectorAll<HTMLElement>(OVERLAY)).some(isVisible);
+
 const isEditable = (element: HTMLElement): boolean => {
   if (element instanceof HTMLTextAreaElement) return !element.disabled && !element.readOnly;
   return (
@@ -73,7 +81,9 @@ export function findUniqueComposer(doc: Document = document): ComposerLookup {
       isVisible(element)
       && isEditable(element)
       && !element.closest("[aria-hidden='true'], [inert]")
-      && !element.closest("#ancplua-task-engine-root"),
+      && !element.closest("#ancplua-task-engine-root")
+      && !element.closest(OVERLAY)
+      && !element.closest(SEARCH_FIELD),
   );
   const candidates = usable.filter(
     element => !usable.some(other => other !== element && other.contains(element)),

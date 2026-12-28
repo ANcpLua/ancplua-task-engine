@@ -13,25 +13,19 @@ Shows up to three open repository suggestions under the claude.ai composer using
 
 ## Description
 
-ANcpLua Task Engine shows up to three open items from your own repositories directly under the
-composer on a new claude.ai chat. Each card names the repository and the title, links to its source
-with a timestamp and offers Full context, Copy and Insert.
+Open a new chat on claude.ai and see what is waiting in your own repositories.
 
-Before you install: the extension needs a small free helper program that runs on your own computer.
-Without it you only see a notice that repositories could not be checked. The setup steps and the
-full source code are on the project page linked as the website of this item.
+Up to three cards appear under the message box. A failed build on your main branch comes first, then
+open issues, then warnings your analyzers already found. Copy the prompt or put it into the message
+box with one click. You read it and send it yourself.
 
-Failing workflows on the default branch come first, then open issues, then analyzer warnings that
-are already on your disk. If the helper cannot be reached, the extension says so rather than
-claiming nothing is open.
+You need a small helper program on your own computer. It is free and open source, and you should be
+comfortable with a terminal. Without it the cards only tell you that they could not check. The setup
+is on the project page.
 
-Insert puts the full prompt into the message box and checks that it arrived complete. To do that it
-reads the text in that box when you click. If you already typed something, it asks before replacing
-it. It never sends a message for you. If no single message box is found, the page is left untouched
-and Copy still works from the side panel.
+When you click Insert, the extension reads the text in the message box so that it does not overwrite
+what you typed without asking. It does not read your chats. It stores nothing and sends nothing to
+me. There are no ads and no tracking.
 
-Privacy: the extension does not read your conversations, stores nothing and sends nothing to its
-developer. It talks only to the helper on your own computer. No analytics and no ads.
-
-This is an independent open source project. It is not affiliated with, endorsed by or sponsored by
-the operator of claude.ai.
+This is an independent open source project. It is not affiliated with or endorsed by the operator of
+claude.ai.

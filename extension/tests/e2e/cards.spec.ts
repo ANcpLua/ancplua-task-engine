@@ -368,3 +368,24 @@ test("two composers leave claude.ai untouched and textarea/plain composers accep
     expect(await sent(page)).toEqual([]);
   }
 });
+
+test("search window: cards stay under the composer and never enter the window or its search field", async () => {
+  const page = await session.claude("/new");
+  const host = page.locator("#ancplua-task-engine-root");
+  await expect(host.locator(".te-card")).toHaveCount(3);
+
+  await page.evaluate(() => (window as unknown as { openSearch(): void }).openSearch());
+  await page.waitForTimeout(300);
+  await expect(page.locator("#search #ancplua-task-engine-root")).toHaveCount(0);
+  await expect(page.locator("#form + #ancplua-task-engine-root")).toHaveCount(1);
+
+  // A click on Insert while the window is open must not type into the search field.
+  await host.locator('[data-action="insert"]').first().evaluate(button => (button as HTMLButtonElement).click());
+  await expect(host.locator(".te-notice").first()).toContainText("copied instead");
+  await expect(page.locator("#search textarea")).toHaveValue("");
+
+  await page.evaluate(() => (window as unknown as { closeSearch(): void }).closeSearch());
+  await page.waitForTimeout(300);
+  await expect(host).toHaveCount(1);
+  await expect(page.locator("#form + #ancplua-task-engine-root")).toHaveCount(1);
+});
