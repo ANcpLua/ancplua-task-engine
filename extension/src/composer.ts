@@ -120,15 +120,21 @@ export function findComposerAnchor(composer: HTMLElement): HTMLElement {
   return node;
 }
 
+const READBACK_LIMIT_MS = 1_000;
+const READBACK_STEP_MS = 16;
+
 /**
+ * claude.ai draws pasted text only after the paste event has returned, so the text is read until it
+ * matches or the limit is over. A timer, not an animation frame: those stop in a hidden tab.
+ *
  * @param replaceFingerprint null to insert only into an empty composer; the fingerprint from an earlier
  * needs-consent answer to replace exactly the text the person agreed to replace.
  */
-export function insertIntoComposer(
+export async function insertIntoComposer(
   text: string,
   replaceFingerprint: string | null,
   doc: Document = document,
-): InsertResult {
+): Promise<InsertResult> {
   const found = findUniqueComposer(doc);
   if (found.status !== "found") return found;
   const { composer } = found;
@@ -163,7 +169,12 @@ export function insertIntoComposer(
     if (!handled) doc.execCommand("insertText", false, text);
   }
 
-  const actual = read();
+  let actual = read();
+  const deadline = Date.now() + READBACK_LIMIT_MS;
+  while (!matchesInsertedText(text, actual) && Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, READBACK_STEP_MS));
+    actual = read();
+  }
   return matchesInsertedText(text, actual)
     ? { status: "inserted" }
     : { status: "mismatch", expectedLength: text.length, actualLength: actual.length };

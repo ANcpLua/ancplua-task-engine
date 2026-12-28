@@ -57,7 +57,7 @@ function requestSuggestions(refresh: boolean): Promise<void> {
 }
 
 async function handleInsert(card: SuggestionCard, replaceFingerprint: string | null): Promise<InsertOutcome> {
-  const result = insertIntoComposer(card.promptMarkdown, replaceFingerprint);
+  const result = await insertIntoComposer(card.promptMarkdown, replaceFingerprint);
   if (result.status !== "inserted" && result.status !== "needs-consent") {
     await copyText(card.promptMarkdown).catch(() => {});
   }
@@ -177,8 +177,8 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) =
     return false;
   }
   if (msg.type === "insert-prompt" && typeof msg.text === "string") {
-    sendResponse(insertIntoComposer(msg.text, msg.replaceFingerprint ?? null));
-    return false;
+    void insertIntoComposer(msg.text, msg.replaceFingerprint ?? null).then(sendResponse);
+    return true;
   }
   return false;
 });

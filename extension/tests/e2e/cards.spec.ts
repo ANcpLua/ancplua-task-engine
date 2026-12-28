@@ -404,3 +404,29 @@ test("Insert twice on the same card leaves the prompt in the composer once and a
   await expect(card.locator('[data-consent="open"]')).toHaveCount(0);
   expect(await composer.innerText()).toBe(once);
 });
+
+test("composer that draws late: the first Insert succeeds and leaves the clipboard alone", async () => {
+  await session.context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: "https://claude.ai" });
+  const page = await session.claude("/new");
+  const card = page.locator("#ancplua-task-engine-root .te-card").first();
+  await page.evaluate(async () => {
+    (window as unknown as { drawDelay: number }).drawDelay = 60;
+    await navigator.clipboard.writeText("mine");
+  });
+
+  await card.locator('[data-action="insert"]').click();
+  await expect(card.locator(".te-notice")).toContainText("Inserted into the Claude composer");
+  await expect(page.locator("#composer")).toContainText("Repository: acme/alpha-analyzers");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("mine");
+});
+
+test("composer that never shows the prompt: Insert says so and copies it", async () => {
+  await session.context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: "https://claude.ai" });
+  const page = await session.claude("/new");
+  const card = page.locator("#ancplua-task-engine-root .te-card").first();
+  await page.evaluate(() => { (window as unknown as { drawDelay: number }).drawDelay = 60_000; });
+
+  await card.locator('[data-action="insert"]').click();
+  await expect(card.locator(".te-notice-error")).toContainText("copied instead");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Repository: acme/alpha-analyzers");
+});

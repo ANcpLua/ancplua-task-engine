@@ -88,7 +88,10 @@
       composer.addEventListener("paste", event => {
         event.preventDefault();
         const text = event.clipboardData.getData("text/plain");
-        composer.replaceChildren(...text.split("\n").map(line => { const p = document.createElement("p"); p.textContent = line; return p; }));
+        const draw = () => composer.replaceChildren(...text.split("\n").map(line => { const p = document.createElement("p"); p.textContent = line; return p; }));
+        // claude.ai draws pasted text only after the event has returned; tests set drawDelay to do the same.
+        if (window.drawDelay === undefined) draw();
+        else setTimeout(draw, window.drawDelay);
       });
     };
     window.wireComposer();
