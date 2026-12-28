@@ -136,6 +136,8 @@ export function insertIntoComposer(
   const read = (): string => (composer instanceof HTMLTextAreaElement ? composer.value : composer.innerText);
   const existing = read();
   if (normalize(existing).length > 0) {
+    // A second click on the same card changes nothing and asks nothing.
+    if (matchesInsertedText(text, existing)) return { status: "inserted" };
     const fingerprint = fingerprintOf(normalize(existing));
     if (fingerprint !== replaceFingerprint) {
       return { status: "needs-consent", existingLength: existing.length, fingerprint };

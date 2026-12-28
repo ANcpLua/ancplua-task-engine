@@ -389,3 +389,18 @@ test("search window: cards stay under the composer and never enter the window or
   await expect(host).toHaveCount(1);
   await expect(page.locator("#form + #ancplua-task-engine-root")).toHaveCount(1);
 });
+
+test("Insert twice on the same card leaves the prompt in the composer once and asks nothing", async () => {
+  const page = await session.claude("/new");
+  const card = page.locator("#ancplua-task-engine-root .te-card").first();
+  const composer = page.locator("#composer");
+
+  await card.locator('[data-action="insert"]').click();
+  await expect(card.locator(".te-notice")).toContainText("Inserted into the Claude composer");
+  const once = await composer.innerText();
+
+  await card.locator('[data-action="insert"]').click();
+  await expect(card.locator(".te-notice")).toContainText("Inserted into the Claude composer");
+  await expect(card.locator('[data-consent="open"]')).toHaveCount(0);
+  expect(await composer.innerText()).toBe(once);
+});
