@@ -1,9 +1,9 @@
 {
   "name": "@ancplua-task-engine/helper",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "private": true,
   "description": "Local loopback helper that gathers open CI failures, issues, and existing SARIF findings via gh.",
-  "license": "Apache-2.0",
+  "license": "SEE LICENSE IN ../LICENSE",
   "type": "module",
   "scripts": {
     "typecheck": "bun --bun tsc -p tsconfig.json --noEmit",

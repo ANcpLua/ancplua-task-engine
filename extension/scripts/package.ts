@@ -33,7 +33,7 @@ function files(directory: string): string[] {
   });
 }
 
-const allowed = /^(manifest\.json|background\.js|content\.js|sidepanel\.(html|css|js)|icons\/icon-(16|32|48|128)\.png)$/;
+const allowed = /^(LICENSE|manifest\.json|background\.js|content\.js|sidepanel\.(html|css|js)|icons\/icon-(16|32|48|128)\.png)$/;
 const entries: Zippable = {};
 const entryTime = new Date(1980, 0, 1);
 const unexpected: string[] = [];
@@ -55,6 +55,7 @@ writeFileSync(zipPath, zip);
 const unpacked = unzipSync(zip);
 const names = new Set(Object.keys(unpacked));
 const required = [
+  "LICENSE",
   "manifest.json",
   manifest.background.service_worker,
   ...manifest.content_scripts.flatMap(cs => cs.js),

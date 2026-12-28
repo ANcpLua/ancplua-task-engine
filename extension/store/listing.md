@@ -23,13 +23,16 @@ works in a chat you already started. You read it and send it yourself.
 The prompts come from your own work and not from a list someone posted online. An issue can still be
 written by a stranger, so read the text before you send it.
 
-You need a small helper program on your own computer. It is free and open source, and you should be
-comfortable with a terminal. Without it the cards only tell you that they could not check. The setup
+You need a small helper program on your own computer. It is free and its source code is public. You
+should be comfortable with a terminal. Without it the cards only tell you that they could not check. The setup
 is on the project page.
 
 When you click Insert, the extension reads the text in the message box so that it does not overwrite
 what you typed without asking. It does not read your chats. It stores nothing and sends nothing to
 me. There are no ads and no tracking.
 
-This is an independent open source project. It is not affiliated with or endorsed by the operator of
+You may use it for free, privately and at work. Publishing it or offering it as your own product needs
+my written permission first. The license is on the project page.
+
+This is an independent project. It is not affiliated with or endorsed by the operator of
 claude.ai.

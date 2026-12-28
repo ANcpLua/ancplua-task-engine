@@ -101,4 +101,12 @@ Their names appear only to say what the extension works with.
 
 ## License
 
-Apache-2.0
+The source code is public, but this is not an open source license. You may use Daimonson for free,
+privately and at work, and change it for yourself on your own devices. Publishing it, passing it on or
+offering it as your own product needs a written yes from the author first. The full text is in
+[LICENSE](LICENSE). Versions published earlier under Apache 2.0 stay under Apache 2.0.
+
+## Who made it
+
+Made by Alexander Nachtmann, who built it together with two AI agents: Claude, and one named Neon that
+runs on Gemini. The companies behind these models have no part in this project.

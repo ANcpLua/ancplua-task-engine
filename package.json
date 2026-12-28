@@ -2,7 +2,7 @@
   "name": "ancplua-task-engine",
   "private": true,
   "description": "Repository suggestion cards directly beneath the claude.ai composer, powered by a local gh-backed helper.",
-  "license": "Apache-2.0",
+  "license": "SEE LICENSE IN LICENSE",
   "author": "Alexander Nachtmann ANcpLua",
   "repository": {
     "type": "git",

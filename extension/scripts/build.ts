@@ -41,6 +41,7 @@ if (!contentResult.success) {
 }
 
 cpSync(join(root, "manifest.json"), join(dist, "manifest.json"));
+cpSync(join(root, "../LICENSE"), join(dist, "LICENSE"));
 cpSync(join(root, "src/sidepanel.html"), join(dist, "sidepanel.html"));
 cpSync(join(root, "src/sidepanel.css"), join(dist, "sidepanel.css"));
 // Hidden files (.DS_Store from Finder) never belong in the package.
