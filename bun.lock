@@ -12,7 +12,7 @@
     },
     "extension": {
       "name": "@ancplua-task-engine/extension",
-      "version": "0.3.4",
+      "version": "0.3.5",
       "devDependencies": {
         "@playwright/test": "1.66.1",
         "@types/chrome": "0.3.10",
@@ -21,7 +21,7 @@
     },
     "helper": {
       "name": "@ancplua-task-engine/helper",
-      "version": "0.3.4",
+      "version": "0.3.5",
     },
     "tools/store-publish": {
       "name": "@ancplua/store-publish",

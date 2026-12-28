@@ -289,6 +289,35 @@ export const WIDGET_STYLES = `
     color: #7d7d87;
     overflow-wrap: anywhere;
   }
+  :host([data-theme="light"]), :host([data-theme="light"]) .te-shell { color: #27272a; }
+  :host([data-theme="light"]) .te-divider { border-top-color: rgba(0, 0, 0, 0.12); }
+  :host([data-theme="light"]) .te-brand strong,
+  :host([data-theme="light"]) .te-title { color: #18181b; }
+  :host([data-theme="light"]) .te-refresh { color: #52525b; }
+  :host([data-theme="light"]) .te-refresh:hover { background: rgba(0, 0, 0, 0.06); color: #18181b; }
+  :host([data-theme="light"]) .te-card { background: #ffffff; border-color: rgba(0, 0, 0, 0.12); }
+  :host([data-theme="light"]) .te-card:hover { background: #fafafa; border-color: rgba(0, 0, 0, 0.22); }
+  :host([data-theme="light"]) .te-repo-row,
+  :host([data-theme="light"]) .te-repo-row svg,
+  :host([data-theme="light"]) .te-meta,
+  :host([data-theme="light"]) .te-footer { color: #5b5b64; }
+  :host([data-theme="light"]) .te-source-link,
+  :host([data-theme="light"]) .te-action,
+  :host([data-theme="light"]) .te-setup-link { color: #1d4ed8; }
+  :host([data-theme="light"]) .te-action:hover { color: #1e3a8a; }
+  :host([data-theme="light"]) .te-context { border-top-color: rgba(0, 0, 0, 0.1); }
+  :host([data-theme="light"]) .te-context pre { background: #f4f4f5; border-color: rgba(0, 0, 0, 0.1); color: #27272a; }
+  :host([data-theme="light"]) .te-consent { color: #713f12; }
+  :host([data-theme="light"]) .te-btn:not(.te-btn-primary) { background: #ffffff; border-color: rgba(0, 0, 0, 0.2); color: #18181b; }
+  :host([data-theme="light"]) .te-btn:not(.te-btn-primary):hover { background: #f4f4f5; }
+  :host([data-theme="light"]) .te-notice { color: #155e75; }
+  :host([data-theme="light"]) .te-notice.te-notice-error { color: #b91c1c; }
+  :host([data-theme="light"]) .te-state-loading { background: #ffffff; border-color: rgba(0, 0, 0, 0.12); color: #52525b; }
+  :host([data-theme="light"]) .te-state-empty { background: #ecfdf5; border-color: rgba(4, 120, 87, 0.3); color: #064e3b; }
+  :host([data-theme="light"]) .te-state-empty .te-state-detail { color: #4b5563; }
+  :host([data-theme="light"]) .te-state-error { background: #fef2f2; border-color: rgba(185, 28, 28, 0.35); color: #7f1d1d; }
+  :host([data-theme="light"]) .te-state-error .te-state-title { color: #991b1b; }
+  :host([data-theme="light"]) .te-state-error .te-state-detail { color: #7f1d1d; }
 `;
 
 function svgIcon(paths: readonly string[], size = 14, className?: string): SVGSVGElement {

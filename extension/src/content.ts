@@ -134,6 +134,7 @@ function syncMount(): void {
 
   const currentHost = existing[0] ?? null;
   if (currentHost && anchor.nextElementSibling === currentHost && mountContainer?.isConnected) {
+    applyTheme(currentHost, found.composer);
     if (!state.response && !state.loading) {
       void requestSuggestions(false);
     }
@@ -142,12 +143,32 @@ function syncMount(): void {
 
   removeAllHosts();
   const host = createHost();
+  applyTheme(host, found.composer);
   anchor.insertAdjacentElement("afterend", host);
   renderIfMounted();
 
   if (!state.response && !state.loading) {
     void requestSuggestions(false);
   }
+}
+
+const themeCanvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+
+/**
+ * The message box always has readable text, so dark text there means a light page. A canvas turns any
+ * CSS color into plain red, green and blue.
+ */
+function pageTheme(composer: HTMLElement): "light" | "dark" {
+  if (!themeCanvas) return "dark";
+  themeCanvas.fillStyle = getComputedStyle(composer).color;
+  themeCanvas.fillRect(0, 0, 1, 1);
+  const [red = 255, green = 255, blue = 255] = themeCanvas.getImageData(0, 0, 1, 1).data;
+  return 0.299 * red + 0.587 * green + 0.114 * blue < 128 ? "light" : "dark";
+}
+
+function applyTheme(host: HTMLElement, composer: HTMLElement): void {
+  const theme = pageTheme(composer);
+  if (host.dataset.theme !== theme) host.dataset.theme = theme;
 }
 
 function scheduleSync(): void {
@@ -164,6 +185,13 @@ const observer = new MutationObserver(() => scheduleSync());
 if (document.documentElement) {
   observer.observe(document.documentElement, { childList: true, subtree: true });
 }
+
+// A switch between light and dark changes only attributes on the root elements, or only the system setting.
+const themeObserver = new MutationObserver(() => scheduleSync());
+for (const el of [document.documentElement, document.body]) {
+  if (el) themeObserver.observe(el, { attributes: true });
+}
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", scheduleSync);
 
 window.addEventListener("popstate", scheduleSync);
 window.addEventListener("hashchange", scheduleSync);

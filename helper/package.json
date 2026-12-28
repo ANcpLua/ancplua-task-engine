@@ -1,6 +1,6 @@
 {
   "name": "@ancplua-task-engine/helper",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "private": true,
   "description": "Local loopback helper that gathers open CI failures, issues, and existing SARIF findings via gh.",
   "license": "Apache-2.0",

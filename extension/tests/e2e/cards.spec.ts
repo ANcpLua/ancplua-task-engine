@@ -448,3 +448,66 @@ test("After an extension update, a tab that was already open asks for a reload i
   await expect(host.locator('[data-state="outdated"]')).toHaveText("The extension was updated. Reload this page to see your cards.");
   await expect(host.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
+
+/** Every visible text in the cards with less than 4.5:1 contrast to what is behind it. */
+async function unreadable(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+    const luminance = (colors: string[]): number => {
+      canvas.clearRect(0, 0, 1, 1);
+      for (const color of colors) {
+        canvas.fillStyle = color;
+        canvas.fillRect(0, 0, 1, 1);
+      }
+      const [r, g, b] = Array.from(canvas.getImageData(0, 0, 1, 1).data.slice(0, 3), v => {
+        const c = v / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const shadow = document.querySelector("#ancplua-task-engine-root")!.shadowRoot!;
+    const bad: string[] = [];
+    for (const el of shadow.querySelectorAll<HTMLElement>(".te-shell *")) {
+      const own = Array.from(el.childNodes).some(n => n.nodeType === Node.TEXT_NODE && n.textContent!.trim());
+      if (!own) continue;
+      const layers: string[] = [];
+      for (let node: Element | null = el; node; ) {
+        layers.unshift(getComputedStyle(node).backgroundColor);
+        const root = node.getRootNode();
+        node = node.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
+      }
+      const back = luminance(layers);
+      const front = luminance([...layers, getComputedStyle(el).color]);
+      const ratio = (Math.max(back, front) + 0.05) / (Math.min(back, front) + 0.05);
+      if (ratio < 4.5) bad.push(`${el.className || el.tagName} ${ratio.toFixed(1)}`);
+    }
+    return bad;
+  });
+}
+
+test("light mode: every text stays readable, also after switching while the page is open", async () => {
+  const light = "html, body { background: #faf9f5 !important } #form { background: #fff !important } #composer { color: #1a1a1a !important }";
+  session.helper = { mode: "json", status: 200, body: sampleThreeCardsResponse() };
+  const page = await session.claude("/new");
+  const host = page.locator("#ancplua-task-engine-root");
+  await expect(host.locator(".te-card")).toHaveCount(3);
+  await expect(host).toHaveAttribute("data-theme", "dark");
+
+  await page.addStyleTag({ content: light });
+  await page.evaluate(() => document.documentElement.setAttribute("data-mode", "light"));
+  await expect(host).toHaveAttribute("data-theme", "light");
+  await page.locator("#composer").fill("my own words");
+  const first = host.locator(".te-card").first();
+  await first.locator('[data-action="context"]').click();
+  await first.locator('[data-action="insert"]').click();
+  await expect(first.locator(".te-consent")).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(async () => expect(await unreadable(page)).toEqual([])).toPass({ timeout: 2000 });
+  if (process.env.TASK_ENGINE_LIGHT_OUT) await page.screenshot({ path: process.env.TASK_ENGINE_LIGHT_OUT });
+
+  session.helper = { mode: "unreachable" };
+  await host.getByRole("button", { name: "Refresh repository suggestions" }).click();
+  await expect(host.locator('[data-state="error"]')).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(async () => expect(await unreadable(page)).toEqual([])).toPass({ timeout: 2000 });
+});

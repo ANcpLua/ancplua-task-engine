@@ -17,7 +17,7 @@ box and inserts the chosen prompt when you click Insert.
   or in the side panel, it reads the message box and puts the chosen prompt in it. http://127.0.0.1:47831/\*: reads the suggestions
   from the local helper that runs on the same computer. No other host is contacted.
 
-The fields for storage and scripting disappear with the 0.3.4 package, which no longer asks for them.
+The fields for storage and scripting disappear with the 0.3.5 package, which no longer asks for them.
 
 ## Remote code
 

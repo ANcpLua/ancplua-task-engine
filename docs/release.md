@@ -12,7 +12,7 @@ the new one.
    (`bunx --bun store-publish version` fails when they disagree; keep `helper/package.json` in sync
    as well).
 2. Run the gates in `CLAUDE.md` and confirm CI on `main` is green.
-3. Alexander publishes the GitHub release (e.g. `gh release create v0.3.4 --generate-notes`). The
+3. Alexander publishes the GitHub release (e.g. `gh release create v0.3.5 --generate-notes`). The
    tag must be `v` plus the version. A manual `workflow_dispatch` from the tag supports `chrome:
    release` (upload and submit) or `chrome: update` (upload only).
 
