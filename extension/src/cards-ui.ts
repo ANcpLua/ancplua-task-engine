@@ -66,7 +66,6 @@ export const WIDGET_STYLES = `
     letter-spacing: 0.03em;
   }
   .te-icon-brand {
-    color: #8bb4f7;
     flex-shrink: 0;
   }
   .te-refresh {
@@ -314,11 +313,31 @@ function svgIcon(paths: readonly string[], size = 14, className?: string): SVGSV
 
 // A neutral folder: the code host's own logo is a trademark and stays out of the product.
 const REPO_PATHS = ["M2 4.5a1 1 0 0 1 1-1h3.2l1.5 1.7H13a1 1 0 0 1 1 1v5.6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1Z"];
-const BRAND_PATHS = ["M2 5.5 8 2.5l6 3-6 3-6-3Z", "M2 8.5 8 11.5l6-3", "M2 11.5 8 14.5l6-3"];
 const REFRESH_PATHS = ["M13.5 8a5.5 5.5 0 1 1-1.35-3.6", "M13.5 2.5v2.75h-2.75"];
 const EXPAND_PATHS = ["M9.5 2.5h4v4", "M6.5 13.5h-4v-4", "M13.5 2.5 9.25 6.75", "M2.5 13.5 6.75 9.25"];
 const COPY_PATHS = ["M5.5 5.5h7v8h-7z", "M3.5 10.5h-1v-8h7v1"];
 const INSERT_PATHS = ["M3 4v4.5a2 2 0 0 0 2 2h8", "M10.5 8 13 10.5 10.5 13"];
+
+/** The toolbar icon, the same drawing as store/art/icon-16.svg. */
+function dolphinIcon(): SVGSVGElement {
+  const svg = svgIcon([], 16, "te-icon-brand");
+  const body = document.createElementNS(SVG_NS, "path");
+  body.setAttribute("fill", "#1597E5");
+  body.setAttribute("d", "M6 4C6.2 2.8 6 1.5 5 0C7.5 .4 9 1.8 9.3 3.5C13 3.7 15 6 15 9C15 9.7 15.2 10.2 15.5 10.9C15.9 11.8 16 12.3 16 12.9C15.8 13.7 14.9 13.5 14.4 12.7C13 10.5 11 9 8.6 8C6.5 7.3 5 8.3 5 10C5.3 11.5 5.2 13 4.6 14.5C3.2 14.1 2.3 13.2 2.2 11.8C1.2 11.5 .3 10.7 0 9.4C1.5 9.5 2.3 8.8 2.5 7.7C2.9 5.7 4 4.4 6 4Z");
+  const eye = document.createElementNS(SVG_NS, "rect");
+  eye.setAttribute("fill", "#fff");
+  eye.setAttribute("x", "12");
+  eye.setAttribute("y", "7");
+  eye.setAttribute("width", "1");
+  eye.setAttribute("height", "1");
+  const ball = document.createElementNS(SVG_NS, "circle");
+  ball.setAttribute("fill", "#FFAB12");
+  ball.setAttribute("cx", "9");
+  ball.setAttribute("cy", "13");
+  ball.setAttribute("r", "2");
+  svg.append(body, eye, ball);
+  return svg;
+}
 
 export function formatObservedTime(iso: string): string {
   const ts = Date.parse(iso);
@@ -354,7 +373,7 @@ export function renderSuggestionsWidget(
 
   const brand = document.createElement("div");
   brand.className = "te-brand";
-  brand.append(svgIcon(BRAND_PATHS, 15, "te-icon-brand"));
+  brand.append(dolphinIcon());
   const brandName = document.createElement("strong");
   brandName.textContent = "Repository suggestions";
   brand.append(brandName);
