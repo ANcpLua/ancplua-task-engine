@@ -12,8 +12,8 @@ Two runtime Bun + TypeScript workspaces share one type contract (plus `tools/sto
 Chrome Web Store checks and uploads):
 
 - **`helper/`** — a tiny read-only loopback server (`http://127.0.0.1:47831`) that uses your
-  already-authenticated `gh` CLI (seeing private repos and getting 5,000 req/hr instead of 60/hr
-  without storing any token in the browser) plus existing local `.sarif` files on disk (without
+  already-authenticated `gh` CLI (seeing your own repositories without storing any token in the
+  browser) plus optional existing local `.sarif` files when `TASK_ENGINE_REPOS_DIR` is set (without
   running builds).
 - **`extension/`** — a Chrome Manifest V3 extension that mounts up to three cards inside a Shadow
   DOM directly beneath the `claude.ai` new-chat composer (`/` and `/new`), with a toolbar side panel
@@ -37,21 +37,20 @@ Chrome Web Store checks and uploads):
 
 ## Set up the local helper
 
-The extension shows suggestions only while this helper runs on your computer. You need
-[Bun](https://bun.sh) `1.5.0` or newer and the [GitHub CLI](https://cli.github.com).
+Install [Bun](https://bun.sh) `1.5.0+` and the [GitHub CLI](https://cli.github.com), then run:
 
 ```sh
 gh auth login
 git clone https://github.com/ANcpLua/ancplua-task-engine
 cd ancplua-task-engine
 bun install
-TASK_ENGINE_REPOS=your-name/repo-a,your-name/repo-b bun run helper
+bun run helper
 ```
 
-Leave it running and open `https://claude.ai/new` with the extension installed from the
-[Chrome Web Store](https://chromewebstore.google.com/detail/ancplua-task-engine/dlfpgbenlijfjadhehphgjlhdhjgikpf).
-`TASK_ENGINE_REPOS=... bun run live` prints once what the helper sees. In PowerShell, set the
-variable first: `$env:TASK_ENGINE_REPOS = "your-name/repo-a"`.
+Keep it running and open `https://claude.ai/new` with the [Chrome Web Store](https://chromewebstore.google.com/detail/ancplua-task-engine/dlfpgbenlijfjadhehphgjlhdhjgikpf)
+extension installed. By default the helper inspects up to 10 active owned repositories from the 100
+most recently pushed in your signed-in `gh` account (skipping forks and archived repositories). Run
+`bun run live` to print what it sees once.
 
 ## Run the extension from source
 
@@ -62,19 +61,12 @@ bun run --filter @ancplua-task-engine/extension build
 Then in Chrome (`chrome://extensions`), turn on **Developer mode**, choose **Load unpacked**, and
 select `extension/dist-chrome`, then open `https://claude.ai/new`.
 
-Configuration environment variables for `helper`:
-- `TASK_ENGINE_PORT` (default `47831`; `extension/src/background.ts` hardcodes `http://127.0.0.1:47831`
-  with no runtime port setting, so changing `TASK_ENGINE_PORT` requires editing `extension/src/background.ts`
-  and rebuilding the extension, or the extension reports *"Could not check repositories"*)
-- `TASK_ENGINE_REPOS` (comma-separated override, e.g. `owner/repo-a,owner/repo-b`; required on
-  machines without `~/.local/share/chezmoi/docs/mac/agents.md`)
-- `TASK_ENGINE_OWNER` (default `ANcpLua`, prepended to repo names without `owner/`)
-- `TASK_ENGINE_AGENTS_MD` (default `~/.local/share/chezmoi/docs/mac/agents.md`; `parseWorkingRadius`
-  in `helper/src/agents-radius.ts` reads the `leaving <N> active: <comma/and-separated list>` sentence
-  and optional `; plus ...` clause inside `## Working radius`, not an arbitrary Markdown list)
-- `TASK_ENGINE_REPOS_DIR` (default `~/RiderProjects`, scanned read-only to depth 3 for existing
-  `.sarif` files while skipping `.git`, `node_modules`, `bin`, `obj`, `.idea`, `.vs`, and
-  `dist-chrome`; `dotfiles` always scans `~/.local/share/chezmoi`)
+Optional environment variables for `helper`:
+- `TASK_ENGINE_REPOS` — comma-separated `owner/repo` list (overrides automatic `gh` discovery)
+- `TASK_ENGINE_OWNER` — default owner prepended to bare repo names in `TASK_ENGINE_REPOS` or `TASK_ENGINE_AGENTS_MD`
+- `TASK_ENGINE_AGENTS_MD` — path to a Markdown file parsed by `parseWorkingRadius` (`helper/src/agents-radius.ts`: reads only the last `leaving <N> active: <comma/and-separated list>` sentence and optional `; plus ...` clauses inside `## Working radius`, not an arbitrary Markdown list; used only when set and `TASK_ENGINE_REPOS` is unset; bare names require `TASK_ENGINE_OWNER`)
+- `TASK_ENGINE_REPOS_DIR` — directory holding local checkouts at `<TASK_ENGINE_REPOS_DIR>/<repo>` (short repo name without `owner/`), scanned read-only to depth 3 for existing `.sarif` files while skipping `.git`, `node_modules`, `bin`, `obj`, `.idea`, `.vs`, and `dist-chrome` (disabled when unset)
+- `TASK_ENGINE_PORT` — server port (default `47831`; changing it also requires updating `HELPER_BASE_URL` in `extension/src/background.ts` and `host_permissions` in `extension/manifest.json`, then rebuilding the extension)
 
 ## Develop and verify
 

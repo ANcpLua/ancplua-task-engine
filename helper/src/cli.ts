@@ -14,7 +14,7 @@ if (response.status === "error") {
   process.exit(1);
 }
 
-console.log(`Checked ${reposChecked.length} configured repos (${response.repoCount} active) at ${response.checkedAt}`);
+console.log(`Checked ${reposChecked.length} repos (${response.repoCount} active) at ${response.checkedAt}`);
 console.log(`Total candidates: ${allCandidates.length} | Showing top ${response.cards.length}:\n`);
 
 for (const [index, card] of response.cards.entries()) {

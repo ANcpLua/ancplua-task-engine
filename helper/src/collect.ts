@@ -1,6 +1,5 @@
-import { homedir } from "node:os";
 import { join } from "node:path";
-import { loadActiveRepos } from "./agents-radius";
+import { formatGhSpawnError, resolveActiveRepos } from "./agents-radius";
 import { fetchRepoSnapshotWithGh, type RepoSnapshot } from "./github";
 import {
   extractAnalyzerCandidates,
@@ -12,7 +11,8 @@ import { scanLocalSarifFiles } from "./sarif";
 import type { Candidate, RawAnalyzerFinding, SuggestionsResponse } from "./types";
 
 export interface CollectDeps {
-  readonly loadRepos?: () => readonly string[];
+  readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly loadRepos?: () => readonly string[] | Promise<readonly string[]>;
   readonly fetchRepo?: (repoFullName: string) => Promise<RepoSnapshot>;
   readonly scanSarif?: (repoName: string, repoFullName: string, repoHtmlUrl: string) => readonly RawAnalyzerFinding[];
   readonly now?: () => Date;
@@ -26,11 +26,12 @@ export interface DetailedCollection {
   readonly reposChecked: readonly string[];
 }
 
-function defaultRepoDir(repoName: string): string {
-  if (repoName === "dotfiles") {
-    return join(homedir(), ".local", "share", "chezmoi");
-  }
-  const base = process.env.TASK_ENGINE_REPOS_DIR ?? join(homedir(), "RiderProjects");
+export function resolveLocalRepoDir(
+  repoName: string,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): string | null {
+  const base = (env.TASK_ENGINE_REPOS_DIR ?? "").trim();
+  if (!base) return null;
   return join(base, repoName);
 }
 
@@ -52,19 +53,23 @@ async function mapBounded<T, R>(
 }
 
 export async function collectDetailed(deps: CollectDeps = {}): Promise<DetailedCollection> {
+  const env = deps.env ?? process.env;
   const now = deps.now ?? (() => new Date());
   const checkedAt = now().toISOString();
-  const loadRepos = deps.loadRepos ?? (() => loadActiveRepos());
+  const loadRepos = deps.loadRepos ?? (() => resolveActiveRepos({ env }));
   const fetchRepo = deps.fetchRepo ?? fetchRepoSnapshotWithGh;
   const scanSarif =
-    deps.scanSarif ??
-    ((repoName, repoFullName, repoHtmlUrl) => scanLocalSarifFiles(defaultRepoDir(repoName), repoFullName, repoHtmlUrl));
+    deps.scanSarif
+    ?? ((repoName, repoFullName, repoHtmlUrl) => {
+      const dir = resolveLocalRepoDir(repoName, env);
+      return dir ? scanLocalSarifFiles(dir, repoFullName, repoHtmlUrl) : [];
+    });
 
   let repos: readonly string[];
   try {
-    repos = loadRepos();
+    repos = await loadRepos();
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
+    const reason = formatGhSpawnError(error) ?? (error instanceof Error ? error.message : String(error));
     return {
       response: { status: "error", checkedAt, reason },
       allCandidates: [],
@@ -97,7 +102,7 @@ export async function collectDetailed(deps: CollectDeps = {}): Promise<DetailedC
       reposChecked: repos,
     };
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
+    const reason = formatGhSpawnError(error) ?? (error instanceof Error ? error.message : String(error));
     return {
       response: { status: "error", checkedAt, reason },
       allCandidates: [],
