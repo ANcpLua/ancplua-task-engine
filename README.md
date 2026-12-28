@@ -94,6 +94,12 @@ Web Store via `.github/workflows/release.yml` (see [docs/release.md](docs/releas
 
 The table is generated from `store.config.json` (`bunx --bun store-publish readme --write`).
 
+## Privacy
+
+The extension works only on your device, stores nothing and sends nothing to its developer. Its use of
+data follows the Chrome Web Store User Data Policy, including the Limited Use requirements. Details are
+in the [privacy policy](docs/privacy-policy.md).
+
 ## Trademarks
 
 An independent project, not affiliated with, endorsed by or sponsored by Anthropic, GitHub or Google.
