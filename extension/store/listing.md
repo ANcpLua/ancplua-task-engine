@@ -23,9 +23,10 @@ works in a chat you already started. You read it and send it yourself.
 The prompts come from your own work and not from a list someone posted online. An issue can still be
 written by a stranger, so read the text before you send it.
 
-You need a small helper program on your own computer. It is free and its source code is public. You
-should be comfortable with a terminal. Without it the cards only tell you that they could not check. The setup
-is on the project page.
+You also need a small helper program. It runs on your own computer, finds what is open in your
+repositories and passes it to the cards. Without the helper you only see a message that it could not
+check. You install it with a few commands in a terminal, and the project page shows you how. It is
+free and its source code is public.
 
 When you click Insert, the extension reads the text in the message box so that it does not overwrite
 what you typed without asking. It does not read your chats. It stores nothing and sends nothing to
