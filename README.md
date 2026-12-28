@@ -49,7 +49,8 @@ bun run helper
 
 Keep it running and open `https://claude.ai/new` with the [Chrome Web Store](https://chromewebstore.google.com/detail/ancplua-task-engine/dlfpgbenlijfjadhehphgjlhdhjgikpf)
 extension installed. By default the helper inspects up to 10 active owned repositories from the 100
-most recently pushed in your signed-in `gh` account (skipping forks and archived repositories). Run
+most recently pushed in your signed-in `gh` account (skipping forks and archived repositories). Name an
+organization's repositories in `TASK_ENGINE_REPOS=owner/repo`. Run
 `bun run live` to print what it sees once.
 
 ## Run the extension from source

@@ -13,6 +13,17 @@ Publishing a GitHub release ships the extension version to the Chrome Web Store 
    tag must be `v` plus the version. A manual `workflow_dispatch` from the tag supports `chrome:
    release` (upload and submit) or `chrome: update` (upload only).
 
+### When permissions, listing or privacy answers changed
+
+The dashboard asks for reasons for the permissions of the uploaded package, so upload before filling
+it in. A normal release submits at once; a prerelease only builds and attaches the package.
+
+1. Publish the GitHub release as a prerelease and wait for the `build` job.
+2. Run the workflow from the tag with `chrome: update`. It uploads the draft and submits nothing.
+3. In the dashboard paste `extension/store/listing.md` and `extension/store/privacy-fields.md`, replace
+   the images with those in `extension/store/images/` and add the test instructions. Save the draft.
+4. Read it once more, then press **Submit for review**.
+
 ## Workflow steps (`.github/workflows/release.yml`)
 
 1. Checks out `refs/tags/<tag>` and verifies `store-publish version --tag "$TAG"`.
