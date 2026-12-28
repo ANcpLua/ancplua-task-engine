@@ -13,7 +13,8 @@
     "forbidden": [],
     "brands": ["Anthropic", "GitHub", "OpenAI", "ChatGPT", "Gemini", "Google", "YouTube", "Vimeo"],
     "textFiles": [
-      "extension/src/handoff.ts"
+      "extension/src/handoff.ts",
+      "extension/src/cards-ui.ts"
     ],
     "packageScript": "extension/scripts/package.ts"
   },

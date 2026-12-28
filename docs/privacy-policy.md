@@ -7,12 +7,12 @@ developer.
 
 - **Suggestions.** It reads suggestion data from your own local helper on `http://127.0.0.1:47831`.
   The helper is a separate program you start yourself; it asks GitHub about the repositories you
-  chose through your own signed-in `gh` command line client.
+  chose through your own signed-in `gh` command line client, and reads analyzer reports (`.sarif`
+  files) that are already on your disk.
 - **The claude.ai message box.** On a new chat the extension locates the message box to place the
-  cards under it. Only when you click **Insert** does it read the text in that box, to avoid
+  cards under it. Only when you click **Insert**, there or in the side panel, does it read the text in that box, to avoid
   overwriting what you typed and to confirm the prompt arrived. It never reads your conversations.
-- **Your clipboard.** **Copy**, or an Insert that finds no message box or could not confirm the
-  text, writes the selected prompt to your clipboard. The extension never reads the clipboard.
+- **Your clipboard.** **Copy**, or an Insert that cannot place or confirm the prompt, writes the selected prompt to your clipboard. The extension never reads the clipboard.
 - **What it stores.** Nothing. Cards live in memory while the page or side panel is open.
 - **What it sends.** Requests go only to your local helper. Insert places the prompt in the
   claude.ai page, where it is subject to that site's own terms and privacy policy. The extension

@@ -10,7 +10,8 @@ box and inserts the chosen prompt when you click Insert.
 
 ## Permission justifications
 
-- **sidePanel**: shows the same cards in a side panel when they cannot be placed on the page.
+- **sidePanel**: shows the same cards in a side panel, also when they cannot be placed on the page.
+  Insert there works in the claude.ai chat that is open in the current tab.
 - **Host permissions** (one field for both):
   https://claude.ai/\*: shows the cards under the message box of a new chat. After a click on Insert it
   reads that box and puts the chosen prompt in it. http://127.0.0.1:47831/\*: reads the suggestions
@@ -46,8 +47,8 @@ https://github.com/ANcpLua/ancplua-task-engine/blob/main/docs/privacy-policy.md
 
 1. Install Bun and the `gh` command line client, sign in with `gh auth login`, clone the project page's repository and
    run `bun install`.
-2. Run `TASK_ENGINE_REPOS=ANcpLua/ancplua-task-engine bun run helper`. It listens on 127.0.0.1:47831.
-3. Sign in to claude.ai and open https://claude.ai/new. The cards, or "Nothing open right now",
-   appear under the message box. Without the helper the extension shows "Could not check
+2. Run `TASK_ENGINE_REPOS=cli/cli bun run helper`. It listens on 127.0.0.1:47831. Any public repository
+   with open issues works in place of `cli/cli`.
+3. Sign in to claude.ai and open https://claude.ai/new. The cards appear under the message box. Without the helper the extension shows "Could not check
    repositories" with a link to the setup steps.
 4. Click Insert on a card. The prompt appears in the message box and nothing is sent.

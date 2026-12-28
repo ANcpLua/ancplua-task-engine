@@ -1,10 +1,3 @@
-# .NET
-**/bin/
-**/obj/
-TestResults/
-artifacts/
-*.DotSettings.user
-
 # Bun and the extension
 node_modules/
 extension/dist-chrome/
@@ -16,9 +9,6 @@ playwright-report/
 test-results/
 coverage/
 *.tsbuildinfo
-
-# Task engine state: cache and journal stay local (docs/task-engine-spec.md, "Local state")
-.taskengine/state/
 
 # Editors and macOS
 .idea/
