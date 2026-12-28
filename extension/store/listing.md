@@ -20,6 +20,9 @@ open issues, then problems your analyzers already found, if you point the helper
 prompt or put it into the message box with one click. The side panel shows the same cards and also
 works in a chat you already started. You read it and send it yourself.
 
+The prompts come from your own work and not from a list someone posted online. An issue can still be
+written by a stranger, so read the text before you send it.
+
 You need a small helper program on your own computer. It is free and open source, and you should be
 comfortable with a terminal. Without it the cards only tell you that they could not check. The setup
 is on the project page.
