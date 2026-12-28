@@ -8,7 +8,10 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const art = (name: string): string => readFileSync(join(root, "store/art", name), "utf8");
+const { name: extensionName } = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8")) as { name: string };
+// The tile shows the name from the manifest, so renaming the extension does not need a new drawing.
+const art = (name: string): string =>
+  readFileSync(join(root, "store/art", name), "utf8").replaceAll("{{NAME}}", extensionName.toUpperCase());
 
 const renders: { svg: string; out: string; width: number; height: number }[] = [
   // 16 pixels has its own drawing on whole pixels, the big one would blur.

@@ -1,7 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Task Engine",
-  "short_name": "Task Engine",
+  "name": "Daimonson",
   "version": "0.3.3",
   "description": "Shows up to three open repository suggestions under the claude.ai composer using your local helper.",
   "minimum_chrome_version": "116",

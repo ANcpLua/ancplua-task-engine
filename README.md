@@ -1,4 +1,4 @@
-# Task Engine
+# Daimonson
 
 Shows up to three open repository suggestions **directly under the `claude.ai` new-chat composer**,
 so you open `claude.ai`, click **Full context**, **Copy**, or **Insert**, and Claude immediately

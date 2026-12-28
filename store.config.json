@@ -1,5 +1,5 @@
 {
-  "name": "Task Engine",
+  "name": "Daimonson",
   "zipPrefix": "ancplua-task-engine",
   "zipDir": "extension",
   "versionFrom": "extension/manifest.json",

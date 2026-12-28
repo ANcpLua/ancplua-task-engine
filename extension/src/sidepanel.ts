@@ -3,6 +3,8 @@ import { renderSuggestionsWidget, WIDGET_STYLES, type CardsWidgetState } from ".
 import type { InsertResult } from "./composer";
 import { CLAUDE_NEW_CHAT, copyText, isChatUrl, type InsertOutcome } from "./handoff";
 
+document.title = chrome.runtime.getManifest().name;
+
 const style = document.createElement("style");
 style.textContent = WIDGET_STYLES;
 document.head.append(style);

@@ -1,4 +1,4 @@
-# Privacy policy: Task Engine browser extension
+# Privacy policy: Daimonson browser extension
 
 Effective 2026-12-28.
 

@@ -5,7 +5,7 @@
     <circle fill="#fff" cx="95.7" cy="71" r="3.8"/>
     <circle fill="#FFAB12" cx="66" cy="93.5" r="14.5"/>
   </g>
-  <text x="140" y="58" fill="#A3E635" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="2">TASK ENGINE</text>
+  <text x="140" y="58" fill="#A3E635" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="2">{{NAME}}</text>
   <text x="140" y="88" fill="#F1F4F8" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="22" font-weight="700">Your open work,</text>
   <text x="140" y="114" fill="#F1F4F8" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="22" font-weight="700">where you start.</text>
   <text x="28" y="178" fill="#A7B1C0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="14">Up to three suggestions from your own</text>
