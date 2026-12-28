@@ -16,9 +16,9 @@ Shows up to three open repository suggestions under the claude.ai composer using
 Open a new chat on claude.ai and see what is waiting in your own repositories.
 
 Up to three cards appear under the message box. A failed build on your main branch comes first, then
-open issues, then problems your analyzers already found. Copy the prompt or put it into the message
-box with one click. The side panel shows the same cards and also works in a chat you already
-started. You read it and send it yourself.
+open issues, then problems your analyzers already found, if you point the helper at them. Copy the
+prompt or put it into the message box with one click. The side panel shows the same cards and also
+works in a chat you already started. You read it and send it yourself.
 
 You need a small helper program on your own computer. It is free and open source, and you should be
 comfortable with a terminal. Without it the cards only tell you that they could not check. The setup

@@ -14,7 +14,7 @@ keys, no issue-reconciliation engine, and no settings dashboard.
 | Path | What |
 | --- | --- |
 | `helper/src/types.ts` | Shared contract (`SuggestionCard`, `SuggestionsResponse`, raw inputs) |
-| `helper/src/agents-radius.ts` | Parses active repositories from `## Working radius` in `agents.md` (or `TASK_ENGINE_REPOS`) |
+| `helper/src/agents-radius.ts` | Resolves the repositories: `TASK_ENGINE_REPOS`, else `## Working radius` in the file named by `TASK_ENGINE_AGENTS_MD`, else the signed-in `gh` user's ten most recently pushed ones |
 | `helper/src/sarif.ts` | Pure SARIF v2.1 parser + read-only local `.sarif` scanner (never runs a build) |
 | `helper/src/rank.ts` | Pure filtering, `(repo, ruleId)` grouping, deterministic top-3 ranking, and blockquoted prompt builder |
 | `helper/src/github.ts` | Thin `gh api` reader (default-branch active-workflow CI runs + open non-PR non-dashboard issues) |

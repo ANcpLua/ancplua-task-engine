@@ -6,9 +6,9 @@ The extension handles as little data as it can, only on your device, and sends n
 developer.
 
 - **Suggestions.** It reads suggestion data from your own local helper on `http://127.0.0.1:47831`.
-  The helper is a separate program you start yourself; it asks GitHub about the repositories you
-  chose through your own signed-in `gh` command line client, and reads analyzer reports (`.sarif`
-  files) that are already on your disk.
+  The helper is a separate program you start yourself; it asks GitHub about up to ten of your own
+  repositories, or the ones you name, through your own signed-in `gh` command line client. It reads
+  analyzer reports (`.sarif` files) on your disk only if you tell it which folder to look in.
 - **The claude.ai message box.** On a new chat the extension locates the message box to place the
   cards under it. Only when you click **Insert**, there or in the side panel, does it read the text in that box, to avoid
   overwriting what you typed and to confirm the prompt arrived. It never reads your conversations.

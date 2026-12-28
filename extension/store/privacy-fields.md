@@ -13,8 +13,8 @@ box and inserts the chosen prompt when you click Insert.
 - **sidePanel**: shows the same cards in a side panel, also when they cannot be placed on the page.
   Insert there works in the claude.ai chat that is open in the current tab.
 - **Host permissions** (one field for both):
-  https://claude.ai/\*: shows the cards under the message box of a new chat. After a click on Insert it
-  reads that box and puts the chosen prompt in it. http://127.0.0.1:47831/\*: reads the suggestions
+  https://claude.ai/\*: shows the cards under the message box of a new chat. After a click on Insert, there
+  or in the side panel, it reads the message box and puts the chosen prompt in it. http://127.0.0.1:47831/\*: reads the suggestions
   from the local helper that runs on the same computer. No other host is contacted.
 
 The fields for storage and scripting disappear with the 0.2 package, which no longer asks for them.
