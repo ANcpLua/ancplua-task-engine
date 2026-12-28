@@ -430,3 +430,21 @@ test("composer that never shows the prompt: Insert says so and copies it", async
   await expect(card.locator(".te-notice-error")).toContainText("copied instead");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Repository: acme/alpha-analyzers");
 });
+
+test("After an extension update, a tab that was already open asks for a reload instead of a retry", async () => {
+  session.helper = { mode: "json", status: 200, body: sampleThreeCardsResponse() };
+  const page = await session.claude("/new");
+  const host = page.locator("#ancplua-task-engine-root");
+  await expect(host.locator(".te-card")).toHaveCount(3);
+
+  // Same effect as a store update: the script in the open tab loses its extension.
+  const worker = session.context.serviceWorkers()[0]!;
+  await worker.evaluate(() => chrome.runtime.reload()).catch(() => {});
+
+  await expect(async () => {
+    await host.getByRole("button", { name: "Refresh repository suggestions" }).click();
+    await expect(host.locator('[data-state="outdated"]')).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 8000 });
+  await expect(host.locator('[data-state="outdated"]')).toHaveText("The extension was updated. Reload this page to see your cards.");
+  await expect(host.getByRole("button", { name: "Try again" })).toHaveCount(0);
+});

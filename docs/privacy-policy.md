@@ -1,4 +1,4 @@
-# Privacy policy: ANcpLua Task Engine browser extension
+# Privacy policy: Task Engine browser extension
 
 Effective 2026-12-28.
 

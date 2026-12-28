@@ -19,6 +19,8 @@ export interface CardsWidgetCallbacks {
 export interface CardsWidgetState {
   loading: boolean;
   response: SuggestionsResponse | null;
+  /** The extension was updated while this page was open, so it can no longer reach its worker. */
+  outdated?: boolean;
   readonly expandedIds: Set<string>;
   pendingConsent: { readonly cardId: string; readonly fingerprint: string } | null;
   readonly cardNotices: Map<string, { readonly text: string; readonly isError?: boolean }>;
@@ -342,7 +344,7 @@ export function renderSuggestionsWidget(
 
   const shell = document.createElement("section");
   shell.className = "te-shell";
-  shell.setAttribute("aria-label", "ANcpLua Repository suggestions");
+  shell.setAttribute("aria-label", "Repository suggestions");
 
   const divider = document.createElement("div");
   divider.className = "te-divider";
@@ -354,12 +356,8 @@ export function renderSuggestionsWidget(
   brand.className = "te-brand";
   brand.append(svgIcon(BRAND_PATHS, 15, "te-icon-brand"));
   const brandName = document.createElement("strong");
-  brandName.textContent = "ANCPLUA";
-  const brandSep = document.createElement("span");
-  brandSep.textContent = "·";
-  const brandSub = document.createElement("span");
-  brandSub.textContent = "Repository suggestions";
-  brand.append(brandName, brandSep, brandSub);
+  brandName.textContent = "Repository suggestions";
+  brand.append(brandName);
 
   const refreshBtn = document.createElement("button");
   refreshBtn.type = "button";
@@ -380,6 +378,13 @@ export function renderSuggestionsWidget(
     loadingBox.dataset.state = "loading";
     loadingBox.textContent = "Checking active repositories...";
     divider.append(loadingBox);
+  } else if (state.outdated) {
+    const outdatedBox = document.createElement("div");
+    outdatedBox.className = "te-state";
+    outdatedBox.dataset.state = "outdated";
+    outdatedBox.setAttribute("role", "status");
+    outdatedBox.textContent = "The extension was updated. Reload this page to see your cards.";
+    divider.append(outdatedBox);
   } else if (!response || response.status === "error") {
     const errorBox = document.createElement("div");
     errorBox.className = "te-state te-state-error";

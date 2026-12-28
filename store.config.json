@@ -1,5 +1,5 @@
 {
-  "name": "ANcpLua Task Engine",
+  "name": "Task Engine",
   "zipPrefix": "ancplua-task-engine",
   "zipDir": "extension",
   "versionFrom": "extension/manifest.json",
@@ -11,7 +11,7 @@
   "readme": "README.md",
   "lint": {
     "forbidden": [],
-    "brands": ["Anthropic", "GitHub", "OpenAI", "ChatGPT", "Gemini", "Google", "YouTube", "Vimeo"],
+    "brands": ["ANcpLua", "Anthropic", "GitHub", "OpenAI", "ChatGPT", "Gemini", "Google", "YouTube", "Vimeo"],
     "textFiles": [
       "extension/src/handoff.ts",
       "extension/src/cards-ui.ts"

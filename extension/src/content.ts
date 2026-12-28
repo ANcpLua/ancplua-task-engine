@@ -39,6 +39,9 @@ function requestSuggestions(refresh: boolean): Promise<void> {
         reason: "Extension background worker did not respond.",
       };
     } catch {
+      // After an update or reload of the extension, the script in an already open tab has no runtime
+      // id any more. Trying again can never work there, only reloading the page does.
+      state.outdated = !chrome.runtime?.id;
       state.response = {
         status: "error",
         checkedAt: new Date().toISOString(),

@@ -9,7 +9,7 @@ When opening a new chat on `https://claude.ai/` or `https://claude.ai/new`, the 
 locates the unique composer container and mounts a single Shadow DOM host
 (`#ancplua-task-engine-root`) directly beneath it displaying up to three suggestion cards:
 
-- Header: `ANCPLUA · Repository suggestions` and a Refresh button (`?refresh=1`).
+- Header: `Repository suggestions` and a Refresh button (`?refresh=1`).
 - Each card: repository name, title (`textContent`), provenance line with observed timestamp and
   clickable external source link, and actions **Full context**, **Copy**, and **Insert**.
 - Footer: what Insert reads, and that the project is independent (`DISCLOSURE` in `cards-ui.ts`).
