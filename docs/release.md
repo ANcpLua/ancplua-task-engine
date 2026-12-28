@@ -5,11 +5,14 @@ Publishing a GitHub release ships the extension version to the Chrome Web Store 
 
 ## Preparing a release
 
+Every build Alexander is asked to load gets its own version, so `chrome://extensions` shows whether it is
+the new one.
+
 1. Raise the version in `extension/manifest.json` and `extension/package.json` together
    (`bunx --bun store-publish version` fails when they disagree; keep `helper/package.json` in sync
    as well).
 2. Run the gates in `CLAUDE.md` and confirm CI on `main` is green.
-3. Alexander publishes the GitHub release (e.g. `gh release create v0.2.0 --generate-notes`). The
+3. Alexander publishes the GitHub release (e.g. `gh release create v0.2.1 --generate-notes`). The
    tag must be `v` plus the version. A manual `workflow_dispatch` from the tag supports `chrome:
    release` (upload and submit) or `chrome: update` (upload only).
 
