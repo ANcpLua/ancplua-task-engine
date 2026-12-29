@@ -30,8 +30,8 @@ both and reload the page. In the middle of a chat, click the dolphin at the top 
 the same cards open on the side. If they are still missing, look for an error in your dev tools and
 create an issue on the project page.
 
-The prompts come from the repositories of that GitHub account and not from a list someone posted
-online. An issue can still be written by a stranger, so read the text before you send it.
+The prompts come only from the repositories of that GitHub account, unless you name others yourself.
+An issue can still be written by a stranger, so read the text before you send it.
 
 When you click Insert, the extension reads your chatbox so that it does not overwrite what you typed
 without asking. It does not read your chats. It stores nothing and sends nothing to me. There are no
