@@ -16,7 +16,8 @@ Shows up to three open repository suggestions under the claude.ai composer using
 Go to claude.ai and look below your chatbox. There is a dolphin now. The first time it points you to
 "Set up the local helper". Click it and you get to the manual. Copy the commands into your terminal.
 They start a small free program on your own computer that connects your GitHub repositories to the
-dolphin. Leave it running.
+dolphin. It uses the GitHub account you are signed in to in your terminal and not the one linked to
+claude.ai. Leave it running.
 
 Then go back to claude.ai and refresh the page. Now you get up to three cards in this order: a
 failed build on your main branch, open issues and code warnings nobody has fixed yet. Click Insert
