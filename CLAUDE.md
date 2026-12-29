@@ -41,6 +41,11 @@ keys, no issue-reconciliation engine, and no settings dashboard.
    Markdown blockquotes (`> ...`) labelled as untrusted data.
 6. **Zero secrets in repo or extension.** GitHub auth stays in the local `gh` CLI. Public repo: keep
    test data, fixtures, and screenshots free of private repo names, personal paths, or chat titles.
+7. **Nothing is stored (Alexander, 2026-12-28).** Removed cards and the cards behind them live in the memory
+   of the open tab, never in browser storage, a file, or the helper. The helper only keeps its last answer in
+   memory for 60 seconds. A stored list would reveal which repositories and issues someone has, stored issue
+   text could keep something harmful, and a changed list could hide an important issue. No `storage`
+   permission. `extension/tests/unit/no-storage.test.ts` checks it.
 
 ## Gates
 

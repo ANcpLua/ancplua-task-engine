@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Daimonson",
-  "version": "0.3.6",
+  "version": "0.4.0",
   "description": "Shows up to three open repository suggestions under the claude.ai composer using your local helper.",
   "minimum_chrome_version": "116",
   "permissions": ["sidePanel"],

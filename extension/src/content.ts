@@ -1,18 +1,16 @@
 import type { SuggestionCard, SuggestionsResponse } from "../../helper/src/types";
-import { renderSuggestionsWidget, WIDGET_STYLES, type CardsWidgetState } from "./cards-ui";
+import { createWidgetState, renderSuggestionsWidget, WIDGET_STYLES } from "./cards-ui";
 import { findComposerAnchor, findUniqueComposer, insertIntoComposer, isOverlayOpen } from "./composer";
 import { copyText, isNewChatUrl, type InsertOutcome } from "./handoff";
 
 const ROOT_ID = "ancplua-task-engine-root";
 
-const state: CardsWidgetState = {
-  loading: false,
-  response: null,
-  expandedIds: new Set<string>(),
-  pendingConsent: null,
-  cardNotices: new Map(),
-};
+const state = createWidgetState();
 
+/** Cards older than this are loaded again when a new chat opens, while the old ones stay visible. */
+const STALE_AFTER_MS = 5 * 60_000;
+
+let loadedAt = 0;
 let lastHref = location.href;
 let mountContainer: HTMLElement | null = null;
 let scheduled = false;
@@ -49,6 +47,7 @@ function requestSuggestions(refresh: boolean): Promise<void> {
       };
     } finally {
       state.loading = false;
+      loadedAt = Date.now();
       fetchPromise = null;
       syncMount();
       renderIfMounted();
@@ -110,6 +109,10 @@ function syncMount(): void {
     lastHref = location.href;
     state.pendingConsent = null;
     state.cardNotices.clear();
+    state.lastRemovedId = null;
+    if (isNewChatUrl(location.href) && state.response && !state.loading && Date.now() - loadedAt > STALE_AFTER_MS) {
+      void requestSuggestions(false);
+    }
   }
 
   if (!isNewChatUrl(location.href)) {
@@ -195,6 +198,13 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", scheduleSy
 
 window.addEventListener("popstate", scheduleSync);
 window.addEventListener("hashchange", scheduleSync);
+
+// Load the cards once on every claude.ai page, so they are there before a new chat opens.
+const preload = (): void => {
+  if (!state.response && !state.loading) void requestSuggestions(false);
+};
+if ("requestIdleCallback" in window) requestIdleCallback(preload, { timeout: 3000 });
+else setTimeout(preload, 1000);
 
 chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
   if (typeof message !== "object" || message === null) return false;
