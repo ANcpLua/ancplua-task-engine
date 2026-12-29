@@ -36,12 +36,12 @@ no use unrelated to the single purpose, no use for creditworthiness or lending.
 
 ## Privacy policy URL
 
-https://github.com/ANcpLua/ancplua-task-engine/blob/main/docs/privacy-policy.md
+https://github.com/ANcpLua/daimonson/blob/main/docs/privacy-policy.md
 
 ## Website and support URL
 
-- Website: https://github.com/ANcpLua/ancplua-task-engine
-- Support: https://github.com/ANcpLua/ancplua-task-engine/issues
+- Website: https://github.com/ANcpLua/daimonson
+- Support: https://github.com/ANcpLua/daimonson/issues
 
 ## Test instructions
 
@@ -50,7 +50,7 @@ Kept under 500 characters.
 ```text
 The extension needs its free local helper.
 1. Install Bun and the gh CLI, run: gh auth login
-2. git clone https://github.com/ANcpLua/ancplua-task-engine, then in that folder: bun install
+2. git clone https://github.com/ANcpLua/daimonson, then in that folder: bun install
 3. TASK_ENGINE_REPOS=cli/cli bun run helper
 4. Sign in to claude.ai, open https://claude.ai/new. Cards appear under the message box.
 5. Click Insert. The prompt appears in the box, nothing is sent.

@@ -11,7 +11,7 @@
   "readme": "README.md",
   "lint": {
     "forbidden": [],
-    "brands": ["ANcpLua", "Anthropic", "GitHub", "OpenAI", "ChatGPT", "Gemini", "Google", "YouTube", "Vimeo"],
+    "brands": ["ANcpLua", "Anthropic", "OpenAI", "ChatGPT", "Gemini", "Google", "YouTube", "Vimeo"],
     "textFiles": [
       "extension/src/handoff.ts",
       "extension/src/cards-ui.ts"

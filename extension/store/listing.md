@@ -13,27 +13,31 @@ Shows up to three open repository suggestions under the claude.ai composer using
 
 ## Description
 
-Open a new chat on claude.ai and see what is waiting in your own repositories.
+Go to claude.ai and look below your chatbox. There is a dolphin now. The first time it points you to
+"Set up the local helper". Click it and you get to the manual. Copy the commands into your terminal.
+They start a small free program on your own computer that connects your GitHub repositories to the
+dolphin. Leave it running.
 
-Up to three cards appear under the message box. A failed build on your main branch comes first, then
-open issues, then problems your analyzers already found, if you point the helper at them. Copy the
-prompt or put it into the message box with one click. The side panel shows the same cards and also
-works in a chat you already started. You read it and send it yourself.
+Then go back to claude.ai and refresh the page. Now you get up to three cards in this order: a
+failed build on your main branch, open issues and code warnings nobody has fixed yet. Click Insert
+and the prompt is in your chatbox. You read it and send it yourself.
 
-The prompts come from your own work and not from a list someone posted online. An issue can still be
-written by a stranger, so read the text before you send it.
+When you click Insert, the extension reads your chatbox so that it does not overwrite what you typed
+without asking. It does not read your chats. It stores nothing and sends nothing to me. There are no
+ads and no tracking.
 
-You also need the Daimonson helper. It is a small program from the same project and runs on your own
-computer. It finds what is open in your repositories and passes it to the cards. Without the helper
-you see a message with a setup link instead of cards. You install it with a few commands in a
-terminal, and the project page shows you how. It is free and its source code is public.
+I am open to changes and your feedback is very welcome.
 
-When you click Insert, the extension reads the text in the message box so that it does not overwrite
-what you typed without asking. It does not read your chats. It stores nothing and sends nothing to
-me. There are no ads and no tracking.
+No suggestions? The helper uses the GitHub account you are signed in to in your terminal and not the
+one linked to claude.ai. The cards only show up in a new chat while the helper is running, so start
+both and reload the page. In the middle of a chat, click the dolphin at the top right of Chrome and
+the same cards open on the side. If they are still missing, look for an error in your dev tools and
+create an issue on the project page.
 
-You may use it for free, privately and at work. Publishing it or offering it as your own product needs
-my written permission first. The license is on the project page.
+The prompts come only from the repositories of that GitHub account, unless you name others yourself.
+An issue can still be written by a stranger, so read the text before you send it.
 
-This is an independent project. It is not affiliated with or endorsed by the operator of
-claude.ai.
+You may use it for free, privately and at work. Publishing it or offering it as your own product
+needs my written permission first. The license is on the project page.
+
+This is an independent project. It is not affiliated with or endorsed by the operator of claude.ai.
