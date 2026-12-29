@@ -24,9 +24,9 @@ and the prompt is in your chatbox. You read it and send it yourself.
 
 I am open to changes and your feedback is very welcome.
 
-No dolphin? Start a new chat and reload the page. In a chat you already started, open the side
-panel. If it is still missing, look for an error in your dev tools and create an issue on the
-project page.
+No dolphin? It only shows up in a new chat, so start one and reload the page. In the middle of a
+chat, click the dolphin at the top right of Chrome and the same cards open on the side. If it is
+still missing, look for an error in your dev tools and create an issue on the project page.
 
 The prompts come from your own work and not from a list someone posted online. An issue can still be
 written by a stranger, so read the text before you send it.
