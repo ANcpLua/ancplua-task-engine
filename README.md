@@ -41,8 +41,8 @@ Install [Bun](https://bun.sh) `1.5.0+` and the [GitHub CLI](https://cli.github.c
 
 ```sh
 gh auth login
-git clone https://github.com/ANcpLua/ancplua-task-engine
-cd ancplua-task-engine
+git clone https://github.com/ANcpLua/daimonson
+cd daimonson
 bun install
 bun run helper
 ```

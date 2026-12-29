@@ -6,7 +6,7 @@
   "author": "Alexander Nachtmann ANcpLua",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ANcpLua/ancplua-task-engine.git"
+    "url": "git+https://github.com/ANcpLua/daimonson.git"
   },
   "type": "module",
   "workspaces": [

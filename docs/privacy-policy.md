@@ -34,4 +34,4 @@ before the new handling starts.
 This is an independent project, not affiliated with, endorsed by or sponsored by Anthropic, GitHub
 or Google. Their names appear here only to say which services are involved.
 
-Questions: open an issue at https://github.com/ANcpLua/ancplua-task-engine/issues.
+Questions: open an issue at https://github.com/ANcpLua/daimonson/issues.
