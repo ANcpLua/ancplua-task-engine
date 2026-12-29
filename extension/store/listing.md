@@ -16,7 +16,7 @@ Shows up to three open repository suggestions under the claude.ai composer using
 Go to claude.ai and look below your chatbox. There is a dolphin now. Under it you see what is
 waiting in your own GitHub repositories.
 
-You get up to three cards in this order: a failed build on your main branch, then open issues, then
+You get up to three cards in this order: a failed build on your main branch, open issues and
 problems your analyzers already found. Click Insert and the prompt is in your chatbox. You read it
 and send it yourself.
 
