@@ -18,7 +18,7 @@ waiting in your own GitHub repositories.
 
 You get up to three cards in this order: a failed build on your main branch, open issues and
 code warnings nobody has fixed yet. Click Insert and the prompt is in your chatbox. You read it
-and send it yourself.
+and send it yourself. I am open to changes and your feedback is very welcome.
 
 Before you start: the dolphin needs a helper. It is a small free program from the same project and
 runs on your own computer. Without it you see a setup link instead of cards. You install it with a
