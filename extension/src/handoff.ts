@@ -62,17 +62,17 @@ export type InsertOutcome =
 export function describeOutcome(outcome: InsertOutcome): string {
   switch (outcome.status) {
     case "inserted":
-      return "Inserted into the Claude composer. Nothing was sent: review it there and press send yourself.";
+      return "Inserted into the message box. Nothing was sent: review it there and press send yourself.";
     case "needs-consent":
-      return "The Claude composer already holds text. Replace it?";
+      return "The message box already holds text. Replace it?";
     case "no-composer":
-      return "No Claude composer on this page. The prompt was copied instead; paste it into a new chat.";
+      return "No message box on this page. The prompt was copied instead; paste it into a new chat.";
     case "ambiguous":
-      return `This page has ${outcome.count} text fields and none is clearly the composer. The prompt was copied instead.`;
+      return `This page has ${outcome.count} text fields and none is clearly the message box. The prompt was copied instead.`;
     case "mismatch":
-      return "The composer does not show the full prompt after inserting. The prompt was copied instead; paste to replace.";
+      return "The message box does not show the full prompt after inserting. The prompt was copied instead; paste to replace.";
     case "no-claude-tab":
-      return "The active tab is not a Claude chat. The prompt was copied; switch to claude.ai and paste it.";
+      return "The active tab is not a claude.ai chat. The prompt was copied; switch to claude.ai and paste it.";
     case "not-a-chat":
       return "That claude.ai page is not a chat. The prompt was copied; open a new chat and paste it.";
   }

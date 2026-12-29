@@ -4,7 +4,7 @@ import { describeOutcome, isSafeHttpUrl } from "./handoff";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-export const SETUP_URL = "https://github.com/ANcpLua/ancplua-task-engine#set-up-the-local-helper";
+export const SETUP_URL = "https://github.com/ANcpLua/daimonson#set-up-the-local-helper";
 
 /** Shown wherever Insert is offered, so the person knows what it reads before they click it. */
 export const DISCLOSURE =

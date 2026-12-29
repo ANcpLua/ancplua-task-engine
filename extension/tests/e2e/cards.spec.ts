@@ -143,7 +143,7 @@ test("renders up to three cards directly under the claude.ai composer with Full 
 
   // Insert puts prompt in composer and never sends.
   await firstCard.locator('[data-action="insert"]').click();
-  await expect(firstCard.locator(".te-notice")).toContainText("Inserted into the Claude composer. Nothing was sent");
+  await expect(firstCard.locator(".te-notice")).toContainText("Inserted into the message box. Nothing was sent");
   expect(normalize(await page.locator("#composer").innerText())).toBe(normalize(copied));
   expect(await sent(page)).toEqual([]);
 });
@@ -321,7 +321,7 @@ test("Test 11: Insert with prefilled composer text asks first, replaces only aft
 
   // Confirming again replaces cleanly and sends 0 times.
   await firstCard.locator('[data-action="confirm-replace"]').click();
-  await expect(firstCard.locator(".te-notice")).toContainText("Inserted into the Claude composer. Nothing was sent");
+  await expect(firstCard.locator(".te-notice")).toContainText("Inserted into the message box. Nothing was sent");
   expect(await page.locator("#composer").innerText()).toContain("Repository: acme/alpha-analyzers");
   expect(await sent(page)).toEqual([]);
 });
@@ -348,7 +348,7 @@ test("unreachable local helper shows error state (never 'Nothing open') and logs
   const host = page.locator("#ancplua-task-engine-root");
   await expect(host.locator('[data-state="error"]')).toBeVisible();
   await expect(host.locator('[data-state="error"]')).toContainText("Could not check repositories");
-  await expect(host.locator(".te-setup-link")).toHaveAttribute("href", /ancplua-task-engine#set-up-the-local-helper$/);
+  await expect(host.locator(".te-setup-link")).toHaveAttribute("href", /daimonson#set-up-the-local-helper$/);
   await expect(host.locator('[data-state="empty"]')).toHaveCount(0);
 });
 
@@ -364,7 +364,7 @@ test("two composers leave claude.ai untouched and textarea/plain composers accep
     const host = page.locator("#ancplua-task-engine-root");
     await expect(host.locator(".te-card")).toHaveCount(3);
     await host.locator(".te-card").first().locator('[data-action="insert"]').click();
-    await expect(host.locator(".te-card").first().locator(".te-notice")).toContainText("Inserted into the Claude composer");
+    await expect(host.locator(".te-card").first().locator(".te-notice")).toContainText("Inserted into the message box");
     expect(await sent(page)).toEqual([]);
   }
 });
@@ -396,11 +396,11 @@ test("Insert twice on the same card leaves the prompt in the composer once and a
   const composer = page.locator("#composer");
 
   await card.locator('[data-action="insert"]').click();
-  await expect(card.locator(".te-notice")).toContainText("Inserted into the Claude composer");
+  await expect(card.locator(".te-notice")).toContainText("Inserted into the message box");
   const once = await composer.innerText();
 
   await card.locator('[data-action="insert"]').click();
-  await expect(card.locator(".te-notice")).toContainText("Inserted into the Claude composer");
+  await expect(card.locator(".te-notice")).toContainText("Inserted into the message box");
   await expect(card.locator('[data-consent="open"]')).toHaveCount(0);
   expect(await composer.innerText()).toBe(once);
 });
@@ -415,7 +415,7 @@ test("composer that draws late: the first Insert succeeds and leaves the clipboa
   });
 
   await card.locator('[data-action="insert"]').click();
-  await expect(card.locator(".te-notice")).toContainText("Inserted into the Claude composer");
+  await expect(card.locator(".te-notice")).toContainText("Inserted into the message box");
   await expect(page.locator("#composer")).toContainText("Repository: acme/alpha-analyzers");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("mine");
 });
