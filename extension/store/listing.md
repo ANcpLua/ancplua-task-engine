@@ -16,8 +16,7 @@ Shows up to three open repository suggestions under the claude.ai composer using
 Go to claude.ai and look below your chatbox. There is a dolphin now. The first time it points you to
 "Set up the local helper". Click it and you get to the manual. Copy the commands into your terminal.
 They start a small free program on your own computer that connects your GitHub repositories to the
-dolphin. It uses the GitHub account you are signed in to in your terminal and not the one linked to
-claude.ai. Leave it running.
+dolphin. Leave it running.
 
 Then go back to claude.ai and refresh the page. Now you get up to three cards in this order: a
 failed build on your main branch, open issues and code warnings nobody has fixed yet. Click Insert
@@ -25,13 +24,14 @@ and the prompt is in your chatbox. You read it and send it yourself.
 
 I am open to changes and your feedback is very welcome.
 
-No suggestions? They only show up in a new chat while the helper is running, so start both and
-reload the page. In the middle of a chat, click the dolphin at the top right of Chrome and the same
-cards open on the side. If they are still missing, look for an error in your dev tools and create an
-issue on the project page.
+No suggestions? The helper uses the GitHub account you are signed in to in your terminal and not the
+one linked to claude.ai. The cards only show up in a new chat while the helper is running, so start
+both and reload the page. In the middle of a chat, click the dolphin at the top right of Chrome and
+the same cards open on the side. If they are still missing, look for an error in your dev tools and
+create an issue on the project page.
 
-The prompts come from your own work and not from a list someone posted online. An issue can still be
-written by a stranger, so read the text before you send it.
+The prompts come from the repositories of that GitHub account and not from a list someone posted
+online. An issue can still be written by a stranger, so read the text before you send it.
 
 When you click Insert, the extension reads your chatbox so that it does not overwrite what you typed
 without asking. It does not read your chats. It stores nothing and sends nothing to me. There are no
