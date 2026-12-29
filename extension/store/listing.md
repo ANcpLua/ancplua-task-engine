@@ -13,16 +13,16 @@ Shows up to three open repository suggestions under the claude.ai composer using
 
 ## Description
 
-Go to claude.ai and look below your chatbox. There is a dolphin now. Under it you see what is
-waiting in your own GitHub repositories.
+Go to claude.ai and look below your chatbox. There is a dolphin now. The first time it points you to
+"Set up the local helper". Click it and you get to the manual. Copy the commands into your terminal.
+They start a small free program on your own computer that connects your GitHub repositories to the
+dolphin. Leave it running.
 
-You get up to three cards in this order: a failed build on your main branch, open issues and
-code warnings nobody has fixed yet. Click Insert and the prompt is in your chatbox. You read it
-and send it yourself. I am open to changes and your feedback is very welcome.
+Then go back to claude.ai and refresh the page. Now you get up to three cards in this order: a
+failed build on your main branch, open issues and code warnings nobody has fixed yet. Click Insert
+and the prompt is in your chatbox. You read it and send it yourself.
 
-Before you start: the dolphin needs a helper. It is a small free program from the same project and
-runs on your own computer. Without it you see a setup link instead of cards. You install it with a
-few commands in a terminal and the project page shows you how.
+I am open to changes and your feedback is very welcome.
 
 No dolphin? Start a new chat and reload the page. In a chat you already started, open the side
 panel. If it is still missing, look for an error in your dev tools and create an issue on the
