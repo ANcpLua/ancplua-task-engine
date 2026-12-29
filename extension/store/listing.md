@@ -22,6 +22,10 @@ Then go back to claude.ai and refresh the page. Now you get up to three cards in
 failed build on your main branch, open issues and code warnings nobody has fixed yet. Click Insert
 and the prompt is in your chatbox. You read it and send it yourself.
 
+When you click Insert, the extension reads your chatbox so that it does not overwrite what you typed
+without asking. It does not read your chats. It stores nothing and sends nothing to me. There are no
+ads and no tracking.
+
 I am open to changes and your feedback is very welcome.
 
 No suggestions? The helper uses the GitHub account you are signed in to in your terminal and not the
@@ -32,10 +36,6 @@ create an issue on the project page.
 
 The prompts come only from the repositories of that GitHub account, unless you name others yourself.
 An issue can still be written by a stranger, so read the text before you send it.
-
-When you click Insert, the extension reads your chatbox so that it does not overwrite what you typed
-without asking. It does not read your chats. It stores nothing and sends nothing to me. There are no
-ads and no tracking.
 
 You may use it for free, privately and at work. Publishing it or offering it as your own product
 needs my written permission first. The license is on the project page.
