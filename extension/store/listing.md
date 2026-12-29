@@ -17,7 +17,7 @@ Go to claude.ai and look below your chatbox. There is a dolphin now. Under it yo
 waiting in your own GitHub repositories.
 
 You get up to three cards in this order: a failed build on your main branch, open issues and
-problems your analyzers already found. Click Insert and the prompt is in your chatbox. You read it
+code warnings nobody has fixed yet. Click Insert and the prompt is in your chatbox. You read it
 and send it yourself.
 
 Before you start: the dolphin needs a helper. It is a small free program from the same project and
