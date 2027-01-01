@@ -49,7 +49,7 @@ export async function execGh(args: readonly string[], options: ExecGhOptions = {
     proc.exited,
   ]);
   if (proc.signalCode === "SIGKILL") {
-    return { exitCode: -1, stdout: "", stderr: `gh did not answer within ${timeoutMs / 1000} seconds` };
+    return { exitCode: -1, stdout: "", stderr: `gh was stopped before it answered (the limit is ${timeoutMs / 1000} seconds)` };
   }
   return { exitCode, stdout, stderr };
 }
