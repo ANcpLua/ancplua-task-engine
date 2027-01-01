@@ -6,9 +6,9 @@ import {
   discoverOwnedReposWithGh,
   parseWorkingRadius,
   resolveActiveRepos,
-  type GhExecResult,
 } from "../src/agents-radius";
 import { collectSuggestions, resolveLocalRepoDir } from "../src/collect";
+import type { GhExecResult } from "../src/gh";
 
 function okExec(payload: unknown): () => Promise<GhExecResult> {
   return async () => ({ exitCode: 0, stdout: JSON.stringify(payload), stderr: "" });
@@ -96,21 +96,14 @@ describe("portable repository discovery and defaults", () => {
     ).rejects.toThrow(/install.*gh|cli\.github\.com/i);
   });
 
-  test("collectSuggestions surfaces actionable error when gh is missing even with TASK_ENGINE_REPOS", async () => {
-    const res = await collectSuggestions({
-      loadRepos: () => ["alice/app"],
-      fetchRepo: async () => {
-        const err = new Error("Executable not found in $PATH: \"gh\"") as Error & { code?: string };
-        err.code = "ENOENT";
-        throw err;
-      },
-      now: () => new Date("2026-12-28T13:00:00Z"),
+  test("a missing gh is explained even with TASK_ENGINE_REPOS", async () => {
+    const cli = Bun.spawn([process.execPath, "run", join(import.meta.dir, "../src/cli.ts")], {
+      env: { PATH: "/nonexistent", TASK_ENGINE_REPOS: "alice/app" },
+      stdout: "ignore",
+      stderr: "pipe",
     });
-    expect(res.status).toBe("error");
-    if (res.status === "error") {
-      expect(res.reason).toMatch(/cli\.github\.com|install/i);
-      expect(res.reason).toContain("gh auth login");
-    }
+    expect(await new Response(cli.stderr).text()).toMatch(/not installed.*cli\.github\.com.*gh auth login/);
+    expect(await cli.exited).toBe(1);
   });
 
   test("does not fall back to private agents.md or hardcoded ANcpLua owner", async () => {

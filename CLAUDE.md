@@ -17,6 +17,7 @@ keys, no issue-reconciliation engine, and no settings dashboard.
 | `helper/src/agents-radius.ts` | Resolves the repositories: `TASK_ENGINE_REPOS`, else `## Working radius` in the file named by `TASK_ENGINE_AGENTS_MD`, else the signed-in `gh` user's ten most recently pushed ones |
 | `helper/src/sarif.ts` | Pure SARIF v2.1 parser + read-only local `.sarif` scanner (never runs a build) |
 | `helper/src/rank.ts` | Pure filtering, `(repo, ruleId)` grouping, deterministic top-3 ranking, and blockquoted prompt builder |
+| `helper/src/gh.ts` | The one place that runs `gh`, with a limit of 20 seconds a call |
 | `helper/src/github.ts` | Thin `gh api` reader (default-branch active-workflow CI runs + open non-PR non-dashboard issues) |
 | `helper/src/collect.ts`, `server.ts`, `cli.ts` | Collection pipeline, loopback HTTP server (`127.0.0.1:47831`), and one-shot CLI |
 | `extension/src/composer.ts` | Unique composer lookup, anchor finder, and safe readback insert (FNV-1a consent, never submits) |

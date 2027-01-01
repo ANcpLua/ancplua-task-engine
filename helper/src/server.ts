@@ -63,6 +63,17 @@ export function startHelperServer(options: HelperServerOptions = {}): RunningHel
         );
       }
 
+      // The browser says where a request comes from: `none` for the extension and the address bar, `cross-site` or `same-site`
+      // for a page at any other address (Chromium of Playwright 1.66.1, 2027-01-01). Without this an <img> in any page had the
+      // helper ask GitHub, and with ?refresh=1 again each time. curl sends no such header.
+      const site = req.headers.get("sec-fetch-site");
+      if (site !== null && site !== "none") {
+        return Response.json(
+          { error: "Forbidden origin" },
+          { status: 403, headers: { "Cache-Control": "no-store" } },
+        );
+      }
+
       const url = new URL(req.url);
       if (req.method === "GET" && url.pathname === "/health") {
         return Response.json(

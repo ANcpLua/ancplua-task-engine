@@ -1,54 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
+import { execGh as defaultExecGh, GH_NOT_INSTALLED_MESSAGE, GH_NOT_SIGNED_IN_MESSAGE, type GhExec } from "./gh";
 
 const REPO_NAME_RE = /^[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)?$/;
 
 export const DEFAULT_DISCOVERED_REPO_LIMIT = 10;
-
-export const GH_NOT_INSTALLED_MESSAGE =
-  "GitHub CLI (gh) is not installed. Install it from https://cli.github.com and run `gh auth login`.";
-
-export const GH_NOT_SIGNED_IN_MESSAGE =
-  "GitHub CLI is not signed in. Run `gh auth login` and try again.";
-
-export interface GhExecResult {
-  readonly exitCode: number;
-  readonly stdout: string;
-  readonly stderr: string;
-  readonly notFound?: boolean;
-}
-
-export type GhExec = (args: readonly string[]) => Promise<GhExecResult>;
-
-export function formatGhSpawnError(error: unknown): string | null {
-  if (!error || typeof error !== "object") return null;
-  const code = (error as { readonly code?: unknown }).code;
-  const message = error instanceof Error ? error.message : String(error);
-  if (code === "ENOENT" || /\bENOENT\b|Executable not found/i.test(message)) {
-    return GH_NOT_INSTALLED_MESSAGE;
-  }
-  return null;
-}
-
-export async function defaultExecGh(args: readonly string[]): Promise<GhExecResult> {
-  let proc: ReturnType<typeof Bun.spawn>;
-  try {
-    proc = Bun.spawn(["gh", ...args], {
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-  } catch (error) {
-    if (formatGhSpawnError(error)) {
-      return { exitCode: -1, stdout: "", stderr: "", notFound: true };
-    }
-    throw error;
-  }
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(proc.stdout as ReadableStream).text(),
-    new Response(proc.stderr as ReadableStream).text(),
-    proc.exited,
-  ]);
-  return { exitCode, stdout, stderr };
-}
 
 function normalizeRepoToken(token: string, defaultOwner?: string): string | null {
   const cleaned = token

@@ -1,3 +1,4 @@
+import { execGh, GH_NOT_INSTALLED_MESSAGE } from "./gh";
 import type { GitHubIssue, GitHubRepoMeta, GitHubWorkflowRun } from "./types";
 
 export class GitHubFetchError extends Error {
@@ -15,15 +16,8 @@ export interface RepoSnapshot {
 }
 
 async function runGhApi<T>(endpoint: string): Promise<T> {
-  const proc = Bun.spawn(["gh", "api", endpoint], {
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
+  const { exitCode, stdout, stderr, notFound } = await execGh(["api", endpoint]);
+  if (notFound) throw new GitHubFetchError(GH_NOT_INSTALLED_MESSAGE);
   if (exitCode !== 0) {
     const trimmed = stderr.trim() || `gh exited with status ${exitCode}`;
     if (/rate limit/i.test(trimmed)) {

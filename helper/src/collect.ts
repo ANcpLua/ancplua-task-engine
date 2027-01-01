@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { formatGhSpawnError, resolveActiveRepos } from "./agents-radius";
+import { resolveActiveRepos } from "./agents-radius";
 import { fetchRepoSnapshotWithGh, type RepoSnapshot } from "./github";
 import {
   extractAnalyzerCandidates,
@@ -69,7 +69,7 @@ export async function collectDetailed(deps: CollectDeps = {}): Promise<DetailedC
   try {
     repos = await loadRepos();
   } catch (error) {
-    const reason = formatGhSpawnError(error) ?? (error instanceof Error ? error.message : String(error));
+    const reason = error instanceof Error ? error.message : String(error);
     return {
       response: { status: "error", checkedAt, reason },
       allCandidates: [],
@@ -102,7 +102,7 @@ export async function collectDetailed(deps: CollectDeps = {}): Promise<DetailedC
       reposChecked: repos,
     };
   } catch (error) {
-    const reason = formatGhSpawnError(error) ?? (error instanceof Error ? error.message : String(error));
+    const reason = error instanceof Error ? error.message : String(error);
     return {
       response: { status: "error", checkedAt, reason },
       allCandidates: [],
